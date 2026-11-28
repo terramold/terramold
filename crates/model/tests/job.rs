@@ -58,3 +58,21 @@ fn retry_is_allowed_only_for_listed_reasons_and_remaining_attempts() {
         .push(terramold_model::Attempt::new("a-2".into(), "m"));
     assert!(!job.may_retry("AdhesionFailure"));
 }
+
+#[test]
+fn serializes_field_names_in_camel_case_like_the_spec() {
+    let mut j = job();
+    j.retry_policy = RetryPolicy {
+        max_attempts: 2,
+        retry_on: vec!["AdhesionFailure".into()],
+    };
+    let value = serde_json::to_value(&j).unwrap();
+    assert_eq!(value["input"]["mediaType"], "text/x-gcode");
+    assert_eq!(value["retryPolicy"]["maxAttempts"], 2);
+    assert_eq!(value["retryPolicy"]["retryOn"][0], "AdhesionFailure");
+    assert_eq!(value["status"]["phase"], "Pending");
+    assert!(value["status"].get("completionTime").is_some());
+
+    let back: Job = serde_json::from_value(value).unwrap();
+    assert_eq!(back, j);
+}

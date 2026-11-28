@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Safety limits of an FDM machine, in degrees Celsius.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FdmLimits {
     /// Highest allowed nozzle temperature.
     pub max_nozzle_temperature: f64,
