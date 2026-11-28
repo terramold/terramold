@@ -53,7 +53,10 @@ pub enum TaskPhase {
 impl TaskPhase {
     /// Whether the task still needs an operator.
     pub fn is_open(self) -> bool {
-        matches!(self, TaskPhase::Open | TaskPhase::Acknowledged | TaskPhase::InProgress)
+        matches!(
+            self,
+            TaskPhase::Open | TaskPhase::Acknowledged | TaskPhase::InProgress
+        )
     }
 }
 

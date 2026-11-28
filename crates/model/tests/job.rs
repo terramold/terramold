@@ -7,7 +7,12 @@ fn job() -> Job {
     Job::new(
         "bracket",
         "fdm",
-        Input::new("toolpath", "mem://bracket.gcode", "sha256:00", "text/x-gcode"),
+        Input::new(
+            "toolpath",
+            "mem://bracket.gcode",
+            "sha256:00",
+            "text/x-gcode",
+        ),
     )
 }
 
@@ -39,10 +44,17 @@ fn transition_refuses_illegal_changes_and_keeps_the_phase() {
 #[test]
 fn retry_is_allowed_only_for_listed_reasons_and_remaining_attempts() {
     let mut job = job();
-    job.retry_policy = RetryPolicy { max_attempts: 2, retry_on: vec!["AdhesionFailure".into()] };
-    job.status.attempts.push(terramold_model::Attempt::new("a-1".into(), "m"));
+    job.retry_policy = RetryPolicy {
+        max_attempts: 2,
+        retry_on: vec!["AdhesionFailure".into()],
+    };
+    job.status
+        .attempts
+        .push(terramold_model::Attempt::new("a-1".into(), "m"));
     assert!(job.may_retry("AdhesionFailure"));
     assert!(!job.may_retry("NozzleClog"));
-    job.status.attempts.push(terramold_model::Attempt::new("a-2".into(), "m"));
+    job.status
+        .attempts
+        .push(terramold_model::Attempt::new("a-2".into(), "m"));
     assert!(!job.may_retry("AdhesionFailure"));
 }

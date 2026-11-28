@@ -45,12 +45,18 @@ impl JobPhase {
 
     /// Whether the phase is final.
     pub fn is_terminal(self) -> bool {
-        matches!(self, JobPhase::Succeeded | JobPhase::Failed | JobPhase::Cancelled)
+        matches!(
+            self,
+            JobPhase::Succeeded | JobPhase::Failed | JobPhase::Cancelled
+        )
     }
 
     /// Whether an attempt may be executing on the machine in this phase.
     pub fn is_active(self) -> bool {
-        matches!(self, JobPhase::Starting | JobPhase::Running | JobPhase::Paused | JobPhase::Unknown)
+        matches!(
+            self,
+            JobPhase::Starting | JobPhase::Running | JobPhase::Paused | JobPhase::Unknown
+        )
     }
 
     /// The name used by the specification.
@@ -176,7 +182,10 @@ pub struct RetryPolicy {
 
 impl Default for RetryPolicy {
     fn default() -> Self {
-        Self { max_attempts: 1, retry_on: Vec::new() }
+        Self {
+            max_attempts: 1,
+            retry_on: Vec::new(),
+        }
     }
 }
 
@@ -264,6 +273,7 @@ impl Job {
     /// Whether a failure with `reason` allows a new attempt.
     pub fn may_retry(&self, reason: &str) -> bool {
         let used = u32::try_from(self.status.attempts.len()).unwrap_or(u32::MAX);
-        used < self.retry_policy.max_attempts && self.retry_policy.retry_on.iter().any(|r| r == reason)
+        used < self.retry_policy.max_attempts
+            && self.retry_policy.retry_on.iter().any(|r| r == reason)
     }
 }

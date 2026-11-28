@@ -58,7 +58,11 @@ impl FdmLimits {
                 limit: self.max_bed_temperature,
             });
         }
-        if violations.is_empty() { Ok(()) } else { Err(violations) }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
     }
 }
 
@@ -76,7 +80,9 @@ pub fn scan_gcode(gcode: &str) -> TemperaturePeaks {
     let mut peaks = TemperaturePeaks::default();
     for line in gcode.lines() {
         let code = line.split(';').next().unwrap_or("").trim();
-        let Some((heater, target)) = parse_heater_command(code) else { continue };
+        let Some((heater, target)) = parse_heater_command(code) else {
+            continue;
+        };
         let slot = match heater {
             Heater::Nozzle => &mut peaks.nozzle,
             Heater::Bed => &mut peaks.bed,
@@ -91,8 +97,15 @@ fn parse_heater_command(code: &str) -> Option<(Heater, f64)> {
     let command = words.next()?.to_ascii_uppercase();
     match command.as_str() {
         "M104" | "M109" | "M140" | "M190" => {
-            let heater = if command == "M140" || command == "M190" { Heater::Bed } else { Heater::Nozzle };
-            let target = words.find_map(|w| w.strip_prefix(['S', 's']))?.parse().ok()?;
+            let heater = if command == "M140" || command == "M190" {
+                Heater::Bed
+            } else {
+                Heater::Nozzle
+            };
+            let target = words
+                .find_map(|w| w.strip_prefix(['S', 's']))?
+                .parse()
+                .ok()?;
             Some((heater, target))
         }
         "SET_HEATER_TEMPERATURE" => {

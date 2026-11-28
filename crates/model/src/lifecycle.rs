@@ -24,7 +24,12 @@ pub enum Actor {
 
 impl Actor {
     /// Every actor.
-    pub const ALL: [Actor; 4] = [Actor::Agent, Actor::Driver, Actor::Operator, Actor::Requester];
+    pub const ALL: [Actor; 4] = [
+        Actor::Agent,
+        Actor::Driver,
+        Actor::Operator,
+        Actor::Requester,
+    ];
 
     /// The name used by the specification.
     pub fn as_str(self) -> &'static str {
@@ -91,7 +96,12 @@ const fn t(
     by: &'static [Actor],
     requires: &'static [Requirement],
 ) -> Transition {
-    Transition { from, to, by, requires }
+    Transition {
+        from,
+        to,
+        by,
+        requires,
+    }
 }
 
 /// Every allowed transition, in the order of the specification.
@@ -99,7 +109,12 @@ pub const TRANSITIONS: &[Transition] = &[
     t(Pending, Scheduled, &[Agent], &[Requirement::Lease]),
     t(Pending, Cancelled, &[Requester, Operator], &[]),
     t(Scheduled, Pending, &[Agent], &[]),
-    t(Scheduled, Starting, &[Agent], &[Requirement::Lease, Requirement::Preconditions]),
+    t(
+        Scheduled,
+        Starting,
+        &[Agent],
+        &[Requirement::Lease, Requirement::Preconditions],
+    ),
     t(Scheduled, Cancelled, &[Requester, Operator], &[]),
     t(Starting, Running, &[Driver], &[]),
     t(Starting, Pending, &[Agent], &[]),

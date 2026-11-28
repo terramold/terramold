@@ -50,7 +50,11 @@ impl StartPermit {
         if !unmet.is_empty() {
             return Err(Blocked::Unmet(unmet));
         }
-        Ok(Self { attempt, job: job.to_owned(), machine: machine.to_owned() })
+        Ok(Self {
+            attempt,
+            job: job.to_owned(),
+            machine: machine.to_owned(),
+        })
     }
 
     /// The attempt the permit is for.

@@ -19,7 +19,13 @@ M104 T1 S240
 #[test]
 fn scan_finds_the_highest_nozzle_and_bed_temperatures() {
     let peaks = scan_gcode(GCODE);
-    assert_eq!(peaks, TemperaturePeaks { nozzle: Some(240.0), bed: Some(70.0) });
+    assert_eq!(
+        peaks,
+        TemperaturePeaks {
+            nozzle: Some(240.0),
+            bed: Some(70.0)
+        }
+    );
 }
 
 #[test]
@@ -29,18 +35,30 @@ fn scan_of_a_file_without_heating_finds_nothing() {
 
 #[test]
 fn limits_accept_inputs_within_bounds() {
-    let limits = FdmLimits { max_nozzle_temperature: 250.0, max_bed_temperature: 80.0 };
+    let limits = FdmLimits {
+        max_nozzle_temperature: 250.0,
+        max_bed_temperature: 80.0,
+    };
     assert_eq!(limits.check(&scan_gcode(GCODE)), Ok(()));
 }
 
 #[test]
 fn limits_reject_inputs_above_bounds() {
-    let limits = FdmLimits { max_nozzle_temperature: 235.0, max_bed_temperature: 60.0 };
+    let limits = FdmLimits {
+        max_nozzle_temperature: 235.0,
+        max_bed_temperature: 60.0,
+    };
     assert_eq!(
         limits.check(&scan_gcode(GCODE)),
         Err(vec![
-            LimitViolation::NozzleTemperature { requested: 240.0, limit: 235.0 },
-            LimitViolation::BedTemperature { requested: 70.0, limit: 60.0 },
+            LimitViolation::NozzleTemperature {
+                requested: 240.0,
+                limit: 235.0
+            },
+            LimitViolation::BedTemperature {
+                requested: 70.0,
+                limit: 60.0
+            },
         ])
     );
 }

@@ -5,7 +5,10 @@ use terramold_model::permit::{Blocked, StartPermit};
 use terramold_model::{AttemptId, ConditionStatus, Conditions, Lease};
 
 fn lease(job: &str) -> Lease {
-    Lease { holder: "agent/test".into(), job: job.into() }
+    Lease {
+        holder: "agent/test".into(),
+        job: job.into(),
+    }
 }
 
 fn conditions(pairs: &[(&str, ConditionStatus)]) -> Conditions {
@@ -43,8 +46,14 @@ fn refuses_without_a_lease() {
 #[test]
 fn refuses_when_another_job_holds_the_lease() {
     let c = Conditions::default();
-    let err =
-        StartPermit::authorize(Some(&lease("other")), "bracket", "printer-1", &[], &c, "a-1".into());
+    let err = StartPermit::authorize(
+        Some(&lease("other")),
+        "bracket",
+        "printer-1",
+        &[],
+        &c,
+        "a-1".into(),
+    );
     assert_eq!(err.unwrap_err(), Blocked::LeaseHeldByOther("other".into()));
 }
 
@@ -59,7 +68,12 @@ fn lists_every_unmet_precondition_including_unknown_ones() {
         Some(&lease("bracket")),
         "bracket",
         "printer-1",
-        &["BuildPlateClear", "OperatorPresent", "MaterialLoaded", "ExhaustOn"],
+        &[
+            "BuildPlateClear",
+            "OperatorPresent",
+            "MaterialLoaded",
+            "ExhaustOn",
+        ],
         &c,
         "a-1".into(),
     )

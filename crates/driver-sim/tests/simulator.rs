@@ -12,17 +12,34 @@ use terramold_model::{AttemptId, Conditions, Integration, Lease, MachinePhase, d
 const GCODE: &[u8] = b"G28\nG1 X10\n";
 
 fn input() -> StagedInput {
-    StagedInput { name: "toolpath".into(), digest: digest::sha256(GCODE), bytes: GCODE.to_vec() }
+    StagedInput {
+        name: "toolpath".into(),
+        digest: digest::sha256(GCODE),
+        bytes: GCODE.to_vec(),
+    }
 }
 
 fn permit(attempt: &str) -> StartPermit {
-    let lease = Lease { holder: "agent/test".into(), job: "job".into() };
-    StartPermit::authorize(Some(&lease), "job", "sim", &[], &Conditions::default(), attempt.into())
-        .unwrap()
+    let lease = Lease {
+        holder: "agent/test".into(),
+        job: "job".into(),
+    };
+    StartPermit::authorize(
+        Some(&lease),
+        "job",
+        "sim",
+        &[],
+        &Conditions::default(),
+        attempt.into(),
+    )
+    .unwrap()
 }
 
 fn machine(faults: Vec<Fault>) -> SimulatedMachine {
-    let mut sim = SimulatedMachine::new(SimConfig { attempt_duration: 100.0, faults });
+    let mut sim = SimulatedMachine::new(SimConfig {
+        attempt_duration: 100.0,
+        faults,
+    });
     sim.stage(&input()).unwrap();
     sim
 }
@@ -39,7 +56,12 @@ fn describes_itself_as_a_controlled_onboard_machine() {
     assert_eq!(d.execution, Execution::Onboard);
     assert_eq!(d.start_confirmation, StartConfirmation::Confirmed);
     assert!(d.idempotent_start);
-    for op in [Operation::Observe, Operation::Stage, Operation::Start, Operation::Cancel] {
+    for op in [
+        Operation::Observe,
+        Operation::Stage,
+        Operation::Start,
+        Operation::Cancel,
+    ] {
         assert!(d.operations.contains(&op), "{op:?}");
     }
 }
@@ -48,7 +70,10 @@ fn describes_itself_as_a_controlled_onboard_machine() {
 fn completes_an_attempt_after_its_duration() {
     let mut sim = machine(vec![]);
     assert_eq!(sim.observe().unwrap().phase, MachinePhase::Idle);
-    assert_eq!(sim.start(&permit("a-1"), "toolpath"), StartOutcome::Accepted);
+    assert_eq!(
+        sim.start(&permit("a-1"), "toolpath"),
+        StartOutcome::Accepted
+    );
     sim.advance(40.0);
     let obs = sim.observe().unwrap();
     assert_eq!(obs.phase, MachinePhase::Busy);
@@ -64,8 +89,14 @@ fn completes_an_attempt_after_its_duration() {
 #[test]
 fn start_is_idempotent_per_attempt_id() {
     let mut sim = machine(vec![]);
-    assert_eq!(sim.start(&permit("a-1"), "toolpath"), StartOutcome::Accepted);
-    assert_eq!(sim.start(&permit("a-1"), "toolpath"), StartOutcome::Accepted);
+    assert_eq!(
+        sim.start(&permit("a-1"), "toolpath"),
+        StartOutcome::Accepted
+    );
+    assert_eq!(
+        sim.start(&permit("a-1"), "toolpath"),
+        StartOutcome::Accepted
+    );
     assert_eq!(sim.physical_starts(), 1);
 }
 
@@ -75,7 +106,9 @@ fn rejects_another_attempt_while_busy() {
     sim.start(&permit("a-1"), "toolpath");
     assert_eq!(
         sim.start(&permit("a-2"), "toolpath"),
-        StartOutcome::Rejected { reason: "MachineBusy".into() }
+        StartOutcome::Rejected {
+            reason: "MachineBusy".into()
+        }
     );
     assert_eq!(sim.physical_starts(), 1);
 }
@@ -85,7 +118,9 @@ fn rejects_an_input_that_was_not_staged() {
     let mut sim = SimulatedMachine::new(SimConfig::default());
     assert_eq!(
         sim.start(&permit("a-1"), "toolpath"),
-        StartOutcome::Rejected { reason: "InputRejected".into() }
+        StartOutcome::Rejected {
+            reason: "InputRejected".into()
+        }
     );
 }
 
@@ -108,7 +143,12 @@ fn reproduces_a_scripted_failure() {
     sim.advance(20.0);
     assert_eq!(attempt_state(&mut sim), Some(AttemptState::Running));
     sim.advance(20.0);
-    assert_eq!(attempt_state(&mut sim), Some(AttemptState::Failed { reason: "AdhesionFailure".into() }));
+    assert_eq!(
+        attempt_state(&mut sim),
+        Some(AttemptState::Failed {
+            reason: "AdhesionFailure".into()
+        })
+    );
 }
 
 #[test]
@@ -125,8 +165,14 @@ fn faults_apply_only_to_the_scripted_start() {
 
 #[test]
 fn loses_contact_on_start_but_keeps_printing() {
-    let mut sim = machine(vec![Fault::LoseContactOnStart { start: 1, for_seconds: 30.0 }]);
-    assert_eq!(sim.start(&permit("a-1"), "toolpath"), StartOutcome::Indeterminate);
+    let mut sim = machine(vec![Fault::LoseContactOnStart {
+        start: 1,
+        for_seconds: 30.0,
+    }]);
+    assert_eq!(
+        sim.start(&permit("a-1"), "toolpath"),
+        StartOutcome::Indeterminate
+    );
     assert_eq!(sim.observe(), Err(DriverError::Unreachable));
     sim.advance(50.0);
     assert_eq!(attempt_state(&mut sim), Some(AttemptState::Running));

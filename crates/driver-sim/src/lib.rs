@@ -45,7 +45,10 @@ pub struct SimConfig {
 
 impl Default for SimConfig {
     fn default() -> Self {
-        Self { attempt_duration: 60.0, faults: Vec::new() }
+        Self {
+            attempt_duration: 60.0,
+            faults: Vec::new(),
+        }
     }
 }
 
@@ -106,11 +109,11 @@ impl SimulatedMachine {
         run.elapsed = (run.elapsed + seconds).min(duration);
         let fraction = run.elapsed / duration;
         let failure = self.config.faults.iter().find_map(|f| match f {
-            Fault::FailAttempt { start, at_fraction, reason }
-                if *start == run.start && fraction >= *at_fraction =>
-            {
-                Some(reason.clone())
-            }
+            Fault::FailAttempt {
+                start,
+                at_fraction,
+                reason,
+            } if *start == run.start && fraction >= *at_fraction => Some(reason.clone()),
             _ => None,
         });
         if let Some(reason) = failure {
@@ -121,11 +124,16 @@ impl SimulatedMachine {
     }
 
     fn reachable(&self) -> bool {
-        !self.forced_unreachable && self.unreachable_until.is_none_or(|until| self.clock >= until)
+        !self.forced_unreachable
+            && self
+                .unreachable_until
+                .is_none_or(|until| self.clock >= until)
     }
 
     fn busy(&self) -> bool {
-        self.run.as_ref().is_some_and(|r| matches!(r.state, AttemptState::Running | AttemptState::Paused))
+        self.run
+            .as_ref()
+            .is_some_and(|r| matches!(r.state, AttemptState::Running | AttemptState::Paused))
     }
 
     fn current(&mut self, attempt: &AttemptId) -> Result<&mut Run, DriverError> {
@@ -196,10 +204,14 @@ impl Driver for SimulatedMachine {
             return StartOutcome::Accepted;
         }
         if self.busy() {
-            return StartOutcome::Rejected { reason: "MachineBusy".into() };
+            return StartOutcome::Rejected {
+                reason: "MachineBusy".into(),
+            };
         }
         if !self.staged.contains_key(input) {
-            return StartOutcome::Rejected { reason: "InputRejected".into() };
+            return StartOutcome::Rejected {
+                reason: "InputRejected".into(),
+            };
         }
         self.physical_starts += 1;
         self.seen.insert(permit.attempt().clone());

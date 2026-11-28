@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use serde_json::Value;
-use terramold_model::lifecycle::{self, Actor, Requirement, TRANSITIONS};
 use terramold_model::JobPhase;
+use terramold_model::lifecycle::{self, Actor, Requirement, TRANSITIONS};
 
 const SPEC: &str = include_str!("../spec/job-lifecycle.json");
 
@@ -26,7 +26,10 @@ fn phases_match_the_specification() {
         .iter()
         .map(|p| p.as_str().unwrap().to_owned())
         .collect();
-    let actual: BTreeSet<String> = JobPhase::ALL.iter().map(|p| p.as_str().to_owned()).collect();
+    let actual: BTreeSet<String> = JobPhase::ALL
+        .iter()
+        .map(|p| p.as_str().to_owned())
+        .collect();
     assert_eq!(actual, expected);
 
     let terminal: BTreeSet<JobPhase> = spec["terminal"]
@@ -73,7 +76,12 @@ fn transitions_match_the_specification() {
             let mut requires: Vec<String> =
                 t.requires.iter().map(|r| r.as_str().to_owned()).collect();
             requires.sort();
-            (t.from.as_str().to_owned(), t.to.as_str().to_owned(), by, requires)
+            (
+                t.from.as_str().to_owned(),
+                t.to.as_str().to_owned(),
+                by,
+                requires,
+            )
         })
         .collect();
     assert_eq!(actual, expected);
@@ -81,11 +89,18 @@ fn transitions_match_the_specification() {
 
 #[test]
 fn work_starts_only_from_scheduled_with_lease_and_preconditions() {
-    let into_starting: Vec<_> = TRANSITIONS.iter().filter(|t| t.to == JobPhase::Starting).collect();
+    let into_starting: Vec<_> = TRANSITIONS
+        .iter()
+        .filter(|t| t.to == JobPhase::Starting)
+        .collect();
     assert_eq!(into_starting.len(), 1);
     assert_eq!(into_starting[0].from, JobPhase::Scheduled);
     assert!(into_starting[0].requires.contains(&Requirement::Lease));
-    assert!(into_starting[0].requires.contains(&Requirement::Preconditions));
+    assert!(
+        into_starting[0]
+            .requires
+            .contains(&Requirement::Preconditions)
+    );
 }
 
 #[test]
@@ -106,7 +121,10 @@ fn terminal_phases_are_final() {
     for from in JobPhase::ALL.into_iter().filter(|p| p.is_terminal()) {
         for to in JobPhase::ALL {
             for actor in Actor::ALL {
-                assert!(lifecycle::check(from, to, actor).is_err(), "{from:?} -> {to:?}");
+                assert!(
+                    lifecycle::check(from, to, actor).is_err(),
+                    "{from:?} -> {to:?}"
+                );
             }
         }
     }
