@@ -1,3 +1,5 @@
+//! Digests use the format required by the specification.
+
 use terramold_model::digest;
 
 #[test]
