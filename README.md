@@ -8,8 +8,11 @@ connect it to them.
 The protocol itself is defined in
 [terramold/spec](https://github.com/terramold/spec).
 
-> **Status:** Pre-0.1. The agent runs against simulated machines and, through
-> Moonraker, Klipper printers. Every interface may change.
+> **Status:** Pre-0.1. The agent runs against simulated machines, Klipper
+> printers through Moonraker, printers behind OctoPrint, Prusa printers
+> through PrusaLink, and Marlin printers and GRBL machines on a serial line.
+> No driver has been tested on real hardware yet, and
+> every interface may change.
 
 ## What works today
 
@@ -23,6 +26,13 @@ The protocol itself is defined in
 - A driver for Klipper printers through Moonraker, which prints one file per
   attempt so that it never starts the same attempt twice
   ([ADR 0003](docs/adr/0003-one-file-per-attempt-on-moonraker.md)).
+- A driver for printers behind an OctoPrint host, with the same guarantee
+  ([ADR 0005](docs/adr/0005-attempt-files-on-octoprint.md)).
+- A driver for Prusa printers through PrusaLink, with digest authentication
+  ([ADR 0006](docs/adr/0006-attempt-files-on-prusalink.md)).
+- Drivers for Marlin printers and GRBL machines on a serial line, which send
+  one line at a time and stop the machine when the line is lost
+  ([ADR 0007](docs/adr/0007-streaming-to-serial-firmwares.md)).
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
@@ -33,7 +43,11 @@ The protocol itself is defined in
 | [`terramold-model`](crates/model)                       | Resource model, Job lifecycle, start permits, checks |
 | [`terramold-driver`](crates/driver)                     | The driver interface                                 |
 | [`terramold-driver-sim`](crates/driver-sim)             | A simulated machine for tests and experiments        |
+| [`terramold-driver-http`](crates/driver-http)           | HTTP transport and attempt file names for drivers    |
 | [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
+| [`terramold-driver-octoprint`](crates/driver-octoprint) | Printers behind an OctoPrint host                    |
+| [`terramold-driver-prusalink`](crates/driver-prusalink) | Prusa printers through PrusaLink                     |
+| [`terramold-driver-serial`](crates/driver-serial)       | Marlin printers and GRBL machines on a serial line   |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
@@ -68,11 +82,10 @@ The AI client acts as an automated principal with the `observer` and
 
 ## Roadmap
 
-1. Drivers for more machines with open interfaces: OctoPrint, PrusaLink,
-   Marlin over serial and GRBL.
-2. Several machines per site, queues and loading resources from the
+1. Several machines per site, queues and loading resources from the
    specification's JSON documents.
-3. A long-running agent process with a local API.
+2. A long-running agent process with a local API.
+3. Testing every driver on real machines.
 4. Machines with closed interfaces, at the `observed` or `manual` level.
 
 ## Development

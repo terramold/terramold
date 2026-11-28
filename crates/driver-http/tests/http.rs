@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::json;
-use terramold_driver_moonraker::{HttpTransport, Transport, TransportError};
+use terramold_driver_http::{HttpTransport, Transport, TransportError};
 
 /// A request as the server received it.
 struct Received {
@@ -62,6 +62,49 @@ fn ok(body: &'static str) -> Option<&'static str> {
     ))
 }
 
+/// Serves `responses.len()` connections in turn, one request each.
+fn serve(responses: Vec<&'static str>) -> (String, mpsc::Receiver<Received>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        for response in responses {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut head = String::new();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" || line.is_empty() {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let length = head
+                .lines()
+                .find_map(|l| {
+                    let (name, value) = l.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            tx.send(Received { head, body }).unwrap();
+            let mut stream = stream;
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+    });
+    (address, rx)
+}
+
+fn header<'a>(request: &'a Received, name: &str) -> Option<&'a str> {
+    request.head.lines().find_map(|l| {
+        let (n, v) = l.split_once(':')?;
+        n.eq_ignore_ascii_case(name).then(|| v.trim())
+    })
+}
+
 fn transport(address: &str) -> HttpTransport {
     HttpTransport::new(address, Some("secret".into()), Duration::from_secs(2))
 }
@@ -112,10 +155,15 @@ fn post_sends_a_json_body() {
 }
 
 #[test]
-fn upload_sends_a_multipart_form_into_the_gcodes_root() {
+fn upload_sends_a_multipart_form_with_fields_and_a_file() {
     let (address, rx) = serve_once(ok(r#"{"result":{}}"#));
     transport(&address)
-        .upload("terramold/staged/abc.gcode", b"G28\n")
+        .upload(
+            "/server/files/upload",
+            &[("root", "gcodes"), ("path", "terramold/staged")],
+            "abc.gcode",
+            b"G28\n",
+        )
         .unwrap();
     let request = rx.recv().unwrap();
     assert!(
@@ -174,4 +222,83 @@ fn a_request_without_an_answer_may_have_been_delivered() {
         .unwrap_err();
     assert!(rx.recv().is_ok(), "the server received the request");
     assert!(matches!(err, TransportError::NoAnswer(_)), "{err:?}");
+}
+
+#[test]
+fn put_sends_the_raw_body_with_headers() {
+    let (address, rx) = serve_once(Some(
+        "HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    ));
+    transport(&address)
+        .put(
+            "/api/v1/files/usb/a.gcode",
+            &[("Overwrite", "?0"), ("Print-After-Upload", "?0")],
+            b"G28\n",
+        )
+        .unwrap();
+    let request = rx.recv().unwrap();
+    assert!(
+        request
+            .head
+            .starts_with("PUT /api/v1/files/usb/a.gcode HTTP/1.1\r\n")
+    );
+    assert_eq!(header(&request, "overwrite"), Some("?0"));
+    assert_eq!(header(&request, "print-after-upload"), Some("?0"));
+    assert_eq!(
+        header(&request, "content-type"),
+        Some("application/octet-stream")
+    );
+    assert_eq!(request.body, b"G28\n");
+}
+
+#[test]
+fn delete_sends_a_delete_request() {
+    let (address, rx) = serve_once(Some(
+        "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    ));
+    transport(&address).delete("/api/v1/job/42").unwrap();
+    assert!(
+        rx.recv()
+            .unwrap()
+            .head
+            .starts_with("DELETE /api/v1/job/42 HTTP/1.1\r\n")
+    );
+}
+
+#[test]
+fn answers_a_digest_challenge_and_retries_once() {
+    let (address, rx) = serve(vec![
+        "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"Printer API\", nonce=\"abc123\", qop=\"auth\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+    ]);
+    let mut t = HttpTransport::with_digest(&address, "maker", "secret", Duration::from_secs(2));
+    assert_eq!(t.get("/api/v1/status").unwrap(), b"{}");
+
+    let first = rx.recv().unwrap();
+    assert!(header(&first, "authorization").is_none());
+    let second = rx.recv().unwrap();
+    let auth = header(&second, "authorization").expect("the retry is authorised");
+    assert!(auth.starts_with("Digest "), "{auth}");
+    for part in [
+        "username=\"maker\"",
+        "realm=\"Printer API\"",
+        "nonce=\"abc123\"",
+        "uri=\"/api/v1/status\"",
+        "qop=auth",
+        "nc=00000001",
+    ] {
+        assert!(auth.contains(part), "{part} missing in {auth}");
+    }
+    assert!(auth.contains("response=\""), "{auth}");
+}
+
+#[test]
+fn a_rejected_digest_is_reported_as_an_error_status() {
+    let challenge = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"r\", nonce=\"n\", qop=\"auth\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let (address, _rx) = serve(vec![challenge, challenge]);
+    let mut t = HttpTransport::with_digest(&address, "maker", "wrong", Duration::from_secs(2));
+    assert!(matches!(
+        t.post("/api/v1/files/usb/a.gcode", &json!(null)),
+        Err(TransportError::Status { code: 401, .. })
+    ));
 }

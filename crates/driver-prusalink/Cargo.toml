@@ -1,0 +1,21 @@
+[package]
+name = "terramold-driver-prusalink"
+description = "Terramold driver for Prusa printers through PrusaLink"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+terramold-agent.workspace = true
+
+[lints]
+workspace = true

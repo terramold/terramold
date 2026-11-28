@@ -186,8 +186,18 @@ impl Transport for FakeMoonraker {
         }
     }
 
-    fn upload(&mut self, path: &str, bytes: &[u8]) -> Result<Vec<u8>, TransportError> {
-        let applied = self.check("/server/files/upload")?;
+    fn upload(
+        &mut self,
+        endpoint: &str,
+        fields: &[(&str, &str)],
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        let applied = self.check(endpoint)?;
+        let field = |name: &str| fields.iter().find(|(n, _)| *n == name).map(|(_, v)| *v);
+        assert_eq!(field("root"), Some("gcodes"));
+        let path = format!("{}/{file_name}", field("path").unwrap_or_default());
+        let path = path.as_str();
         let mut stored = bytes.to_vec();
         if std::mem::take(&mut self.corrupt_next_upload) {
             stored.push(b'!');
