@@ -8,6 +8,7 @@ members = [
     "crates/driver-moonraker",
     "crates/driver-octoprint",
     "crates/driver-prusalink",
+    "crates/driver-serial",
     "crates/agent",
     "crates/mcp",
 ]

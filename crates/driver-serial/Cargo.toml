@@ -1,0 +1,20 @@
+[package]
+name = "terramold-driver-serial"
+description = "Terramold drivers for machines on a serial line: Marlin printers and GRBL controllers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-model.workspace = true
+serialport = { version = "4.10.1", default-features = false }
+
+[dev-dependencies]
+terramold-agent.workspace = true
+
+[lints]
+workspace = true
