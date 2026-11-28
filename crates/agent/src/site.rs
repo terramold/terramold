@@ -133,6 +133,16 @@ impl<D: Driver> Site<D> {
         self.jobs.iter().find(|j| j.name == name)
     }
 
+    /// Every Job, in submission order.
+    pub fn jobs(&self) -> impl Iterator<Item = &Job> {
+        self.jobs.iter()
+    }
+
+    /// An operator task by name, in any phase.
+    pub fn task(&self, name: &str) -> Option<&OperatorTask> {
+        self.tasks.iter().find(|t| t.name == name)
+    }
+
     /// Operator tasks that still need someone.
     pub fn open_tasks(&self) -> impl Iterator<Item = &OperatorTask> {
         self.tasks.iter().filter(|t| t.phase.is_open())
