@@ -49,6 +49,7 @@ pub enum PartRemoval {
 
 /// The exclusive reservation of a machine for one Job.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Lease {
     /// Who holds the lease, such as `agent/print-farm`.
     pub holder: String,
@@ -58,6 +59,7 @@ pub struct Lease {
 
 /// The observed state of a machine.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MachineStatus {
     /// Current phase.
     pub phase: MachinePhase,
@@ -69,6 +71,7 @@ pub struct MachineStatus {
 
 /// A physical production resource.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Machine {
     /// Unique name within the site.
     pub name: String,

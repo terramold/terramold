@@ -8,8 +8,8 @@ connect it to them.
 The protocol itself is defined in
 [terramold/spec](https://github.com/terramold/spec).
 
-> **Status:** Pre-0.1. The agent runs against simulated machines only, and
-> every interface may change.
+> **Status:** Pre-0.1. The agent runs against simulated machines and, through
+> Moonraker, Klipper printers. Every interface may change.
 
 ## What works today
 
@@ -20,20 +20,56 @@ The protocol itself is defined in
 - Safety checks that reject G-code above a machine's temperature limits and
   inputs that do not match their digest.
 - A deterministic simulated machine with scripted faults, used by the tests.
+- A driver for Klipper printers through Moonraker, which prints one file per
+  attempt so that it never starts the same attempt twice
+  ([ADR 0003](docs/adr/0003-one-file-per-attempt-on-moonraker.md)).
+- An MCP server that lets AI agents observe machines, submit and cancel
+  Jobs and answer some operator tasks, within the owner's autonomy policy.
 
 ## Crates
 
-| Crate                                       | Purpose                                              |
-| ------------------------------------------- | ---------------------------------------------------- |
-| [`terramold-model`](crates/model)           | Resource model, Job lifecycle, start permits, checks |
-| [`terramold-driver`](crates/driver)         | The driver interface                                 |
-| [`terramold-driver-sim`](crates/driver-sim) | A simulated machine for tests and experiments        |
-| [`terramold-agent`](crates/agent)           | Scheduling and safe execution of Jobs on a machine   |
+| Crate                                                   | Purpose                                              |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| [`terramold-model`](crates/model)                       | Resource model, Job lifecycle, start permits, checks |
+| [`terramold-driver`](crates/driver)                     | The driver interface                                 |
+| [`terramold-driver-sim`](crates/driver-sim)             | A simulated machine for tests and experiments        |
+| [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
+| [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
+| [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
+
+## Using it from an AI agent
+
+`terramold-mcp` is a Model Context Protocol server over standard input and
+output. Until real drivers exist it serves one simulated FDM printer whose
+clock runs ten times faster than the wall clock:
+
+```sh
+cargo run -p terramold-mcp -- --speed 10
+```
+
+To use it from an MCP client such as Claude Desktop or Claude Code, register
+the built binary as a stdio server. The server's instructions name the demo
+input that Jobs can use.
+
+The AI client acts as an automated principal with the `observer` and
+`requester` roles, as decided in
+[ADR 0006 of the specification](https://github.com/terramold/spec/blob/main/docs/adr/0006-ai-agents-act-through-the-protocol.md):
+
+- No tool starts work. A Job starts only when the agent holds the machine's
+  lease and every precondition is met.
+- Submitting a Job waits for a person to confirm it, unless the owner passes
+  `--allow-requests`. This binary has no operator console yet, so confirmed
+  requests are only reachable through the library's `Server::approve`.
+- Cancelling a Job is allowed, because it moves the machine toward a safer
+  state.
+- Tasks that assert a physical fact, such as clearing the build plate, are
+  never completed by an AI, and only a person may declare that an unknown
+  attempt had no physical effect.
 
 ## Roadmap
 
-1. Drivers for machines with open interfaces: Moonraker (Klipper),
-   OctoPrint, PrusaLink, Marlin over serial and GRBL.
+1. Drivers for more machines with open interfaces: OctoPrint, PrusaLink,
+   Marlin over serial and GRBL.
 2. Several machines per site, queues and loading resources from the
    specification's JSON documents.
 3. A long-running agent process with a local API.

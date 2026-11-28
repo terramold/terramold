@@ -117,6 +117,7 @@ pub enum Outcome {
 
 /// One execution of a Job on one machine.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Attempt {
     /// Unique identifier and idempotency key.
     pub id: AttemptId,
@@ -148,6 +149,7 @@ impl Attempt {
 
 /// A production input.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Input {
     /// Name of the input within the Job.
     pub name: String,
@@ -173,6 +175,7 @@ impl Input {
 
 /// When a failed attempt may be followed by a new one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RetryPolicy {
     /// Maximum number of attempts, at least 1.
     pub max_attempts: u32,
@@ -203,6 +206,7 @@ pub enum Control {
 
 /// The observed state of a Job.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct JobStatus {
     /// Current phase.
     pub phase: JobPhase,
@@ -216,6 +220,7 @@ pub struct JobStatus {
 
 /// A request for one unit of physical work.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Job {
     /// Unique name within the site.
     pub name: String,

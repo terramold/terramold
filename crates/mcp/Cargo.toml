@@ -1,0 +1,21 @@
+[package]
+name = "terramold-mcp"
+description = "Model Context Protocol server that lets AI agents use a Terramold agent within the owner's policy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-agent.workspace = true
+terramold-driver.workspace = true
+terramold-driver-sim.workspace = true
+terramold-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

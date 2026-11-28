@@ -346,3 +346,24 @@ fn duplicate_job_names_are_rejected() {
         SubmitError::DuplicateName
     );
 }
+
+#[test]
+fn lists_every_job_in_submission_order() {
+    let mut h = Harness::new(vec![]);
+    h.site.submit(job("first")).unwrap();
+    h.site.submit(job("second")).unwrap();
+    let names: Vec<_> = h.site.jobs().map(|j| j.name.as_str()).collect();
+    assert_eq!(names, ["first", "second"]);
+}
+
+#[test]
+fn finds_a_task_by_name_whatever_its_phase() {
+    let mut h = Harness::new(vec![]);
+    h.site.submit(job("bracket")).unwrap();
+    h.run(DURATION + 10.0);
+    let name = h.site.open_tasks().next().unwrap().name.clone();
+    h.site.complete_task(&name).unwrap();
+    let task = h.site.task(&name).expect("completed tasks stay visible");
+    assert_eq!(task.phase, terramold_model::TaskPhase::Done);
+    assert!(h.site.task("no-such-task").is_none());
+}
