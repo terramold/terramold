@@ -1,6 +1,6 @@
 # ADR 0003: One file per attempt on Moonraker printers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
