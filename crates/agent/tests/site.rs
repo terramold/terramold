@@ -23,8 +23,17 @@ impl Harness {
     }
 
     fn with_machine(machine: Machine, faults: Vec<Fault>) -> Self {
-        let sim = SimulatedMachine::new(SimConfig { attempt_duration: DURATION, faults });
-        let mut site = Site::new(machine, sim, AgentConfig { start_timeout: 30.0 });
+        let sim = SimulatedMachine::new(SimConfig {
+            attempt_duration: DURATION,
+            faults,
+        });
+        let mut site = Site::new(
+            machine,
+            sim,
+            AgentConfig {
+                start_timeout: 30.0,
+            },
+        );
         site.add_input("mem://part.gcode", GCODE.to_vec());
         site.add_input("mem://hot.gcode", HOT_GCODE.to_vec());
         Self { site, now: 0.0 }
@@ -61,8 +70,13 @@ impl Harness {
 fn printer() -> Machine {
     let mut m = Machine::new("printer-1");
     m.unattended = true;
-    m.fdm_limits = Some(FdmLimits { max_nozzle_temperature: 260.0, max_bed_temperature: 100.0 });
-    m.status.conditions.set("BuildPlateClear", ConditionStatus::True);
+    m.fdm_limits = Some(FdmLimits {
+        max_nozzle_temperature: 260.0,
+        max_bed_temperature: 100.0,
+    });
+    m.status
+        .conditions
+        .set("BuildPlateClear", ConditionStatus::True);
     m
 }
 
@@ -70,7 +84,12 @@ fn job(name: &str) -> Job {
     Job::new(
         name,
         "fdm",
-        Input::new("toolpath", "mem://part.gcode", &digest::sha256(GCODE), "text/x-gcode"),
+        Input::new(
+            "toolpath",
+            "mem://part.gcode",
+            &digest::sha256(GCODE),
+            "text/x-gcode",
+        ),
     )
 }
 
@@ -104,7 +123,11 @@ fn waits_for_a_clear_plate_before_starting_the_next_job() {
     assert_eq!(h.phase("first"), JobPhase::Succeeded);
     assert_eq!(h.phase("second"), JobPhase::Scheduled);
     h.run(50.0);
-    assert_eq!(h.phase("second"), JobPhase::Scheduled, "must not start on a dirty plate");
+    assert_eq!(
+        h.phase("second"),
+        JobPhase::Scheduled,
+        "must not start on a dirty plate"
+    );
     assert_eq!(h.site.driver().physical_starts(), 1);
 
     h.clear_plate();
@@ -114,7 +137,10 @@ fn waits_for_a_clear_plate_before_starting_the_next_job() {
 
 #[test]
 fn an_unconfirmed_start_becomes_unknown_and_is_never_resent() {
-    let mut h = Harness::new(vec![Fault::LoseContactOnStart { start: 1, for_seconds: 60.0 }]);
+    let mut h = Harness::new(vec![Fault::LoseContactOnStart {
+        start: 1,
+        for_seconds: 60.0,
+    }]);
     h.site.submit(job("bracket")).unwrap();
     h.run(5.0);
     assert_eq!(h.phase("bracket"), JobPhase::Unknown);
@@ -146,14 +172,26 @@ fn losing_contact_during_a_run_makes_the_job_unknown() {
 
 #[test]
 fn only_an_operator_can_release_an_unknown_job_for_a_new_attempt() {
-    let mut h = Harness::new(vec![Fault::LoseContactOnStart { start: 1, for_seconds: 1000.0 }]);
+    let mut h = Harness::new(vec![Fault::LoseContactOnStart {
+        start: 1,
+        for_seconds: 1000.0,
+    }]);
     let mut j = job("bracket");
-    j.retry_policy = RetryPolicy { max_attempts: 2, retry_on: vec!["StartUnconfirmed".into()] };
+    j.retry_policy = RetryPolicy {
+        max_attempts: 2,
+        retry_on: vec!["StartUnconfirmed".into()],
+    };
     h.site.submit(j).unwrap();
     h.run(100.0);
-    assert_eq!(h.phase("bracket"), JobPhase::Unknown, "the agent never retries on its own");
+    assert_eq!(
+        h.phase("bracket"),
+        JobPhase::Unknown,
+        "the agent never retries on its own"
+    );
 
-    h.site.resolve_unknown("bracket", Resolution::NoPhysicalEffect).unwrap();
+    h.site
+        .resolve_unknown("bracket", Resolution::NoPhysicalEffect)
+        .unwrap();
     assert_eq!(h.phase("bracket"), JobPhase::Pending);
     let attempt = &h.site.job("bracket").unwrap().status.attempts[0];
     assert_eq!(attempt.outcome, Some(Outcome::Failed));
@@ -167,10 +205,14 @@ fn retries_a_listed_failure_with_a_new_attempt() {
         reason: "AdhesionFailure".into(),
     }]);
     let mut j = job("bracket");
-    j.retry_policy = RetryPolicy { max_attempts: 2, retry_on: vec!["AdhesionFailure".into()] };
+    j.retry_policy = RetryPolicy {
+        max_attempts: 2,
+        retry_on: vec!["AdhesionFailure".into()],
+    };
     h.site.submit(j).unwrap();
     h.run(30.0);
-    assert_eq!(h.phase("bracket"), JobPhase::Pending);
+    // The Job is back in the queue and holds the lease for its next attempt.
+    assert_eq!(h.phase("bracket"), JobPhase::Scheduled);
     assert_eq!(h.site.job("bracket").unwrap().status.attempts.len(), 1);
 
     // The failed print is still on the plate: no new attempt until it is cleared.
@@ -183,7 +225,10 @@ fn retries_a_listed_failure_with_a_new_attempt() {
     assert_eq!(job.status.phase, JobPhase::Succeeded);
     assert_eq!(job.status.attempts.len(), 2);
     assert_ne!(job.status.attempts[0].id, job.status.attempts[1].id);
-    assert_eq!(job.status.attempts[0].reason.as_deref(), Some("AdhesionFailure"));
+    assert_eq!(
+        job.status.attempts[0].reason.as_deref(),
+        Some("AdhesionFailure")
+    );
 }
 
 #[test]
@@ -194,7 +239,10 @@ fn does_not_retry_a_failure_outside_the_policy() {
         reason: "NozzleClog".into(),
     }]);
     let mut j = job("bracket");
-    j.retry_policy = RetryPolicy { max_attempts: 3, retry_on: vec!["AdhesionFailure".into()] };
+    j.retry_policy = RetryPolicy {
+        max_attempts: 3,
+        retry_on: vec!["AdhesionFailure".into()],
+    };
     h.site.submit(j).unwrap();
     h.run(40.0);
     assert_eq!(h.phase("bracket"), JobPhase::Failed);
@@ -207,7 +255,12 @@ fn rejects_an_input_that_exceeds_the_safety_limits() {
     let j = Job::new(
         "hot",
         "fdm",
-        Input::new("toolpath", "mem://hot.gcode", &digest::sha256(HOT_GCODE), "text/x-gcode"),
+        Input::new(
+            "toolpath",
+            "mem://hot.gcode",
+            &digest::sha256(HOT_GCODE),
+            "text/x-gcode",
+        ),
     );
     let err = h.site.submit(j).unwrap_err();
     assert!(matches!(err, SubmitError::LimitExceeded(_)), "{err:?}");
@@ -220,7 +273,12 @@ fn rejects_an_input_whose_digest_does_not_match() {
     let j = Job::new(
         "tampered",
         "fdm",
-        Input::new("toolpath", "mem://part.gcode", &digest::sha256(b"other"), "text/x-gcode"),
+        Input::new(
+            "toolpath",
+            "mem://part.gcode",
+            &digest::sha256(b"other"),
+            "text/x-gcode",
+        ),
     );
     assert_eq!(h.site.submit(j).unwrap_err(), SubmitError::DigestMismatch);
 }
@@ -231,7 +289,12 @@ fn rejects_an_input_it_cannot_find() {
     let j = Job::new(
         "missing",
         "fdm",
-        Input::new("toolpath", "mem://missing.gcode", &digest::sha256(GCODE), "text/x-gcode"),
+        Input::new(
+            "toolpath",
+            "mem://missing.gcode",
+            &digest::sha256(GCODE),
+            "text/x-gcode",
+        ),
     );
     assert_eq!(h.site.submit(j).unwrap_err(), SubmitError::InputNotFound);
 }
@@ -251,7 +314,13 @@ fn a_supervised_machine_waits_for_an_operator_to_be_present() {
         .expect("presence is requested")
         .name
         .clone();
-    assert_eq!(h.site.open_tasks().filter(|t| t.kind == TaskKind::ConfirmPresence).count(), 1);
+    assert_eq!(
+        h.site
+            .open_tasks()
+            .filter(|t| t.kind == TaskKind::ConfirmPresence)
+            .count(),
+        1
+    );
     h.site.complete_task(&task).unwrap();
     h.run(10.0);
     assert_eq!(h.phase("bracket"), JobPhase::Running);
@@ -272,5 +341,8 @@ fn a_requester_can_cancel_a_running_job() {
 fn duplicate_job_names_are_rejected() {
     let mut h = Harness::new(vec![]);
     h.site.submit(job("bracket")).unwrap();
-    assert_eq!(h.site.submit(job("bracket")).unwrap_err(), SubmitError::DuplicateName);
+    assert_eq!(
+        h.site.submit(job("bracket")).unwrap_err(),
+        SubmitError::DuplicateName
+    );
 }
