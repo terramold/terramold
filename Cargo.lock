@@ -248,6 +248,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-driver-octoprint"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "terramold-agent",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+]
+
+[[package]]
 name = "terramold-driver-sim"
 version = "0.0.0"
 dependencies = [

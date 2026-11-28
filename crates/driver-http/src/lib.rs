@@ -62,7 +62,18 @@ pub trait Transport {
 /// Characters other than ASCII letters, digits, `.`, `_` and `-` are written
 /// as `~` followed by two hexadecimal digits for each byte.
 pub fn attempt_file(attempt: &AttemptId) -> String {
-    let mut name = String::from(ATTEMPTS_DIR);
+    format!("{ATTEMPTS_DIR}{}.gcode", encode_attempt(attempt))
+}
+
+/// The attempt that a file named by [`attempt_file`] belongs to, if any.
+pub fn attempt_from_file(file: &str) -> Option<AttemptId> {
+    decode_attempt(file.strip_prefix(ATTEMPTS_DIR)?.strip_suffix(".gcode")?)
+}
+
+/// Writes an attempt id with only ASCII letters, digits, `.`, `_`, `-` and
+/// `~` escapes, so that it is safe in a file name on any machine.
+pub fn encode_attempt(attempt: &AttemptId) -> String {
+    let mut name = String::new();
     for byte in attempt.as_str().bytes() {
         if is_plain(byte) {
             name.push(char::from(byte));
@@ -70,13 +81,11 @@ pub fn attempt_file(attempt: &AttemptId) -> String {
             name.push_str(&format!("~{byte:02X}"));
         }
     }
-    name.push_str(".gcode");
     name
 }
 
-/// The attempt that a file named by [`attempt_file`] belongs to, if any.
-pub fn attempt_from_file(file: &str) -> Option<AttemptId> {
-    let encoded = file.strip_prefix(ATTEMPTS_DIR)?.strip_suffix(".gcode")?;
+/// Reads back an attempt id written by [`encode_attempt`].
+pub fn decode_attempt(encoded: &str) -> Option<AttemptId> {
     let mut bytes = Vec::with_capacity(encoded.len());
     let mut chars = encoded.bytes();
     while let Some(byte) = chars.next() {

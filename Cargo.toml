@@ -6,6 +6,7 @@ members = [
     "crates/driver-sim",
     "crates/driver-http",
     "crates/driver-moonraker",
+    "crates/driver-octoprint",
     "crates/agent",
     "crates/mcp",
 ]
