@@ -29,6 +29,15 @@ impl TaskKind {
             _ => TaskKind::Custom,
         }
     }
+
+    /// Whether only a person may complete the task, because completing it
+    /// asserts a physical fact that someone must check at the machine.
+    /// Automated principals never complete these tasks (ADR 0006 of the
+    /// specification). `Custom` tasks are treated as requiring a person
+    /// because their meaning is unknown.
+    pub fn requires_a_person(self) -> bool {
+        !matches!(self, TaskKind::ConfirmOutcome)
+    }
 }
 
 /// The phase of an operator task.
