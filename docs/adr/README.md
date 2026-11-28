@@ -7,4 +7,4 @@ This directory records decisions about this reference implementation.
 | ADR                                                   | Title                                 | Status     |
 | ----------------------------------------------------- | ------------------------------------- | ---------- |
 | [0001](0001-rust-for-the-reference-implementation.md) | Rust for the reference implementation | `Accepted` |
-| [0002](0002-start-permits-and-a-single-start-path.md) | Start permits and a single start path | `Proposed` |
+| [0002](0002-start-permits-and-a-single-start-path.md) | Start permits and a single start path | `Accepted` |

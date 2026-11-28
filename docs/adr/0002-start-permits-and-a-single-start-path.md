@@ -1,6 +1,6 @@
 # ADR 0002: Start permits and a single start path
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
