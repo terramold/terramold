@@ -195,6 +195,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-mcp"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "terramold-agent",
+ "terramold-driver",
+ "terramold-driver-sim",
+ "terramold-model",
+ "thiserror",
+]
+
+[[package]]
 name = "terramold-model"
 version = "0.0.0"
 dependencies = [
