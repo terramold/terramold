@@ -1,6 +1,6 @@
 # ADR 0006: Attempt files on PrusaLink printers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context

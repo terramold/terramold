@@ -1,6 +1,6 @@
 # ADR 0007: Streaming to Marlin and GRBL over a serial line
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context

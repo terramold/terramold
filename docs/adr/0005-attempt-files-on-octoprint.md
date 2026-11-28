@@ -1,6 +1,6 @@
 # ADR 0005: Attempt files on OctoPrint hosts
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
