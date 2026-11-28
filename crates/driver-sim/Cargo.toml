@@ -1,0 +1,16 @@
+[package]
+name = "terramold-driver-sim"
+description = "Simulated machine driver for Terramold tests and scheduling experiments"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-model.workspace = true
+
+[lints]
+workspace = true

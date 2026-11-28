@@ -1,0 +1,9 @@
+{
+  "config": {
+    "default": true,
+    // Long lines are allowed in tables and links.
+    "MD013": false
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["target/**"]
+}
