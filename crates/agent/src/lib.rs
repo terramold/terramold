@@ -9,4 +9,4 @@
 
 mod site;
 
-pub use site::{AgentConfig, OperatorError, Resolution, Site, SubmitError};
+pub use site::{AgentConfig, Interruption, OperatorError, Resolution, Site, SubmitError};

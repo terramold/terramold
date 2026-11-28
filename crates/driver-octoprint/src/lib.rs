@@ -234,6 +234,7 @@ impl<T: Transport> Driver for OctoPrintDriver<T> {
                 id,
                 state,
                 progress,
+                pause_reason: None,
             }),
         })
     }

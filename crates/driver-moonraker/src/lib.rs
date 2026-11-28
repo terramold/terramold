@@ -152,6 +152,7 @@ impl<T: Transport> Driver for MoonrakerDriver<T> {
                 id,
                 state,
                 progress: status.progress,
+                pause_reason: None,
             });
         Ok(Observation { phase, attempt })
     }

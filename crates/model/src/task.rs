@@ -15,6 +15,14 @@ pub enum TaskKind {
     StartWork,
     /// Confirm how an attempt ended.
     ConfirmOutcome,
+    /// Decide what happens to a Job the machine or the agent paused.
+    ResolveInterruption,
+    /// Swap the build plate or bed surface.
+    ChangeBuildPlate,
+    /// Fixture the stock and set the work origin.
+    SetWorkOrigin,
+    /// Wash, cure, remove supports or finish a part.
+    PostProcess,
     /// Anything else.
     Custom,
 }
@@ -84,4 +92,6 @@ pub struct OperatorTask {
     pub satisfies: Vec<String>,
     /// Current phase.
     pub phase: TaskPhase,
+    /// How a finished task ended, such as `Resume` for an interruption.
+    pub outcome: Option<String>,
 }

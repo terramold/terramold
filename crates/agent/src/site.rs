@@ -6,13 +6,18 @@ use terramold_model::lifecycle::Actor;
 use terramold_model::permit::{Blocked, StartPermit};
 use terramold_model::{
     Attempt, AttemptId, ConditionStatus, Control, IllegalTransition, Integration, Job, JobPhase,
-    Lease, Machine, MachinePhase, OperatorTask, Outcome, PartRemoval, TaskKind, TaskPhase, digest,
+    Lease, Machine, MachinePhase, OperatorTask, Outcome, PartRemoval, Pause, PauseSource, TaskKind,
+    TaskPhase, digest,
 };
 use thiserror::Error;
 
 const BUILD_PLATE_CLEAR: &str = "BuildPlateClear";
 const OPERATOR_PRESENT: &str = "OperatorPresent";
 const MACHINE_REACHABLE: &str = "MachineReachable";
+/// The reason of a pause someone asked for.
+const REQUESTED: &str = "Requested";
+/// The reason of a pause the machine made without saying why.
+const MACHINE_ATTENTION: &str = "MachineAttention";
 
 /// Settings of the agent.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,6 +67,47 @@ pub enum OperatorError {
     /// The Job is not in the phase the action needs.
     #[error(transparent)]
     Illegal(#[from] IllegalTransition),
+    /// The Job is not executing an attempt.
+    #[error("the job has no running or paused attempt")]
+    NotActive,
+    /// The machine or the agent paused the Job; only an operator can end
+    /// the interruption, through its `ResolveInterruption` task.
+    #[error("the job is interrupted and needs an operator")]
+    Interrupted,
+    /// The Job is not interrupted.
+    #[error("the job is not interrupted")]
+    NotInterrupted,
+    /// Only an operator may do this.
+    #[error("only an operator may do this")]
+    NotAnOperator,
+    /// The task must be finished with an outcome.
+    #[error("the task needs an outcome")]
+    NeedsOutcome,
+    /// The machine refused the operation.
+    #[error("the machine refused: {0}")]
+    Refused(String),
+}
+
+/// How an operator ends an interruption (ADR 0007 of the specification).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Interruption {
+    /// Resume the attempt. Only an operator may choose it.
+    Resume,
+    /// Cancel the Job.
+    Cancel,
+    /// Fail the attempt with the interruption's reason, so the retry policy
+    /// applies.
+    Fail,
+}
+
+impl Interruption {
+    fn outcome(self) -> &'static str {
+        match self {
+            Interruption::Resume => "Resume",
+            Interruption::Cancel => "Cancel",
+            Interruption::Fail => "Fail",
+        }
+    }
 }
 
 /// How an operator resolves a Job whose outcome is unknown.
@@ -89,6 +135,11 @@ pub struct Site<D> {
     inputs: HashMap<String, Vec<u8>>,
     starting_since: Option<f64>,
     task_counter: u64,
+    /// A pause asked for through [`Site::pause`], until the driver reports
+    /// it: the Job and who asked.
+    requested_pause: Option<(String, PauseSource)>,
+    /// The agent's clock at the last reconcile.
+    now: f64,
 }
 
 impl<D: Driver> Site<D> {
@@ -105,6 +156,8 @@ impl<D: Driver> Site<D> {
             inputs: HashMap::new(),
             starting_since: None,
             task_counter: 0,
+            requested_pause: None,
+            now: 0.0,
         }
     }
 
@@ -172,6 +225,7 @@ impl<D: Driver> Site<D> {
     /// Observes the machine and moves every Job forward. `now` is the
     /// agent's clock in seconds.
     pub fn reconcile(&mut self, now: f64) {
+        self.now = now;
         self.observe(now);
         self.schedule();
         self.start_if_ready(now);
@@ -184,6 +238,9 @@ impl<D: Driver> Site<D> {
             .iter_mut()
             .find(|t| t.name == name && t.phase.is_open())
             .ok_or(OperatorError::NoSuchTask)?;
+        if task.kind == TaskKind::ResolveInterruption {
+            return Err(OperatorError::NeedsOutcome);
+        }
         task.phase = TaskPhase::Done;
         for condition in task.satisfies.clone() {
             self.machine
@@ -221,6 +278,139 @@ impl<D: Driver> Site<D> {
                 Ok(())
             }
         }
+    }
+
+    /// Pauses a running Job at the request of `actor`. A pause someone asks
+    /// for is not an interruption: the requester or an operator may resume
+    /// it.
+    pub fn pause(&mut self, name: &str, actor: Actor) -> Result<(), OperatorError> {
+        let source = match actor {
+            Actor::Requester => PauseSource::Requester,
+            Actor::Operator => PauseSource::Operator,
+            Actor::Agent => PauseSource::Agent,
+            Actor::Driver => PauseSource::Machine,
+        };
+        let index = self.index_of(name)?;
+        let job = &mut self.jobs[index];
+        if job.status.phase != JobPhase::Running {
+            return Err(OperatorError::NotActive);
+        }
+        let attempt = job
+            .current_attempt()
+            .map(|a| a.id.clone())
+            .ok_or(OperatorError::NotActive)?;
+        self.driver
+            .pause(&attempt)
+            .map_err(|e| OperatorError::Refused(e.to_string()))?;
+        self.jobs[index].control = Control::Pause;
+        self.requested_pause = Some((name.to_owned(), source));
+        Ok(())
+    }
+
+    /// Resumes a Job that was paused on request. An interrupted Job can only
+    /// be resumed through [`Site::resolve_interruption`].
+    pub fn resume(&mut self, name: &str, actor: Actor) -> Result<(), OperatorError> {
+        let index = self.index_of(name)?;
+        let job = &self.jobs[index];
+        if job.status.phase != JobPhase::Paused {
+            return Err(OperatorError::NotActive);
+        }
+        if job
+            .status
+            .pause
+            .as_ref()
+            .is_none_or(|p| p.source.is_interruption())
+        {
+            return Err(OperatorError::Interrupted);
+        }
+        if !matches!(actor, Actor::Requester | Actor::Operator) {
+            return Err(OperatorError::NotAnOperator);
+        }
+        let attempt = job
+            .current_attempt()
+            .map(|a| a.id.clone())
+            .ok_or(OperatorError::NotActive)?;
+        self.driver
+            .resume(&attempt)
+            .map_err(|e| OperatorError::Refused(e.to_string()))?;
+        self.jobs[index].control = Control::Run;
+        Ok(())
+    }
+
+    /// Ends an interruption through its `ResolveInterruption` task. Only an
+    /// operator may resume; cancelling or failing moves the machine toward
+    /// a safer state, so a requester may choose them too.
+    pub fn resolve_interruption(
+        &mut self,
+        task: &str,
+        choice: Interruption,
+        actor: Actor,
+    ) -> Result<(), OperatorError> {
+        let task_index = self
+            .tasks
+            .iter()
+            .position(|t| {
+                t.name == task && t.phase.is_open() && t.kind == TaskKind::ResolveInterruption
+            })
+            .ok_or(OperatorError::NoSuchTask)?;
+        if actor == Actor::Driver || (choice == Interruption::Resume && actor != Actor::Operator) {
+            return Err(OperatorError::NotAnOperator);
+        }
+        let job_name = self.tasks[task_index]
+            .job
+            .clone()
+            .ok_or(OperatorError::NoSuchJob)?;
+        let index = self.index_of(&job_name)?;
+        let job = &self.jobs[index];
+        let Some(pause) = job
+            .status
+            .pause
+            .clone()
+            .filter(|p| job.status.phase == JobPhase::Paused && p.source.is_interruption())
+        else {
+            return Err(OperatorError::NotInterrupted);
+        };
+        let attempt = job
+            .current_attempt()
+            .map(|a| a.id.clone())
+            .ok_or(OperatorError::NotActive)?;
+
+        match choice {
+            Interruption::Resume => {
+                self.driver
+                    .resume(&attempt)
+                    .map_err(|e| OperatorError::Refused(e.to_string()))?;
+            }
+            Interruption::Cancel => self.cancel(&job_name, actor)?,
+            Interruption::Fail => {
+                self.driver
+                    .cancel(&attempt)
+                    .map_err(|e| OperatorError::Refused(e.to_string()))?;
+                let now = self.now;
+                let job = &mut self.jobs[index];
+                let retry = job.may_retry(&pause.reason);
+                if let Some(attempt) = job.current_attempt_mut() {
+                    attempt.outcome = Some(Outcome::Failed);
+                    attempt.completion_time = Some(now);
+                    attempt.reason = Some(pause.reason.clone());
+                }
+                let next = if retry {
+                    (JobPhase::Pending, Actor::Agent)
+                } else {
+                    (JobPhase::Failed, Actor::Operator)
+                };
+                job.transition(next.0, next.1)?;
+                job.status.pause = None;
+                if job.status.phase.is_terminal() {
+                    job.status.completion_time = Some(now);
+                }
+                self.end_job(index, Some(()));
+            }
+        }
+        let task = &mut self.tasks[task_index];
+        task.phase = TaskPhase::Done;
+        task.outcome = Some(choice.outcome().to_owned());
+        Ok(())
     }
 
     /// Resolves a Job in `Unknown` after an operator checked the machine.
@@ -320,10 +510,43 @@ impl<D: Driver> Site<D> {
 
         job.status.progress = Some(reported.progress);
         match reported.state {
-            AttemptState::Running => leave_for(job, JobPhase::Running),
-            AttemptState::Paused => {
+            AttemptState::Running => {
                 leave_for(job, JobPhase::Running);
-                let _ = job.transition(JobPhase::Paused, Actor::Driver);
+                self.clear_pause(index);
+            }
+            AttemptState::Paused => {
+                if job.status.phase != JobPhase::Paused {
+                    leave_for(job, JobPhase::Running);
+                    let _ = job.transition(JobPhase::Paused, Actor::Driver);
+                }
+                if job.status.pause.is_none() {
+                    let requested = self
+                        .requested_pause
+                        .take()
+                        .filter(|(name, _)| *name == job.name);
+                    let pause = match requested {
+                        Some((_, source)) => Pause {
+                            source,
+                            reason: REQUESTED.into(),
+                            message: None,
+                            since: now,
+                        },
+                        None => Pause {
+                            source: PauseSource::Machine,
+                            reason: reported
+                                .pause_reason
+                                .unwrap_or_else(|| MACHINE_ATTENTION.into()),
+                            message: None,
+                            since: now,
+                        },
+                    };
+                    let interruption = pause.source.is_interruption();
+                    job.status.pause = Some(pause);
+                    if interruption {
+                        let name = job.name.clone();
+                        self.open_interruption_task(&name);
+                    }
+                }
             }
             AttemptState::Succeeded => self.finish(index, now, Outcome::Succeeded, None),
             AttemptState::Cancelled => self.finish(index, now, Outcome::Cancelled, None),
@@ -333,8 +556,49 @@ impl<D: Driver> Site<D> {
         }
     }
 
+    /// Forgets the pause of a Job that runs or ended, and closes an
+    /// interruption task nobody answered: the machine resumed or stopped
+    /// without it, for example from its panel.
+    fn clear_pause(&mut self, index: usize) {
+        let job = &mut self.jobs[index];
+        if job.status.pause.take().is_none() {
+            return;
+        }
+        if job.control == Control::Pause {
+            job.control = Control::Run;
+        }
+        let name = job.name.clone();
+        for task in self.tasks.iter_mut().filter(|t| {
+            t.kind == TaskKind::ResolveInterruption
+                && t.phase.is_open()
+                && t.job.as_deref() == Some(name.as_str())
+        }) {
+            task.phase = TaskPhase::Cancelled;
+        }
+    }
+
+    fn open_interruption_task(&mut self, job: &str) {
+        let exists = self
+            .open_tasks()
+            .any(|t| t.kind == TaskKind::ResolveInterruption && t.job.as_deref() == Some(job));
+        if exists {
+            return;
+        }
+        self.task_counter += 1;
+        self.tasks.push(OperatorTask {
+            name: format!("{}-task-{}", self.machine.name, self.task_counter),
+            kind: TaskKind::ResolveInterruption,
+            machine: self.machine.name.clone(),
+            job: Some(job.to_owned()),
+            satisfies: Vec::new(),
+            phase: TaskPhase::Open,
+            outcome: None,
+        });
+    }
+
     /// Records how the current attempt of a Job ended, as the driver reported.
     fn finish(&mut self, index: usize, now: f64, outcome: Outcome, reason: Option<String>) {
+        self.clear_pause(index);
         let job = &mut self.jobs[index];
         // The machine reported the attempt, so the Job leaves Starting or
         // Unknown through Running before it ends.
@@ -519,6 +783,7 @@ impl<D: Driver> Site<D> {
             job: Some(job.to_owned()),
             satisfies: vec![condition.to_owned()],
             phase: TaskPhase::Open,
+            outcome: None,
         });
     }
 }
