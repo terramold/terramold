@@ -100,7 +100,7 @@ fn finished(driver: &mut SerialDriver, expected: AttemptState) {
 
 #[test]
 fn describes_controlled_drivers_that_stream_the_input() {
-    for (driver_type, mut driver) in [("marlin", marlin().1), ("grbl", grbl().1)] {
+    for (driver_type, mut driver) in [("marlin-serial", marlin().1), ("grbl", grbl().1)] {
         let description = driver.describe();
         assert_eq!(description.driver_type, driver_type);
         assert_eq!(description.integration, Integration::Controlled);

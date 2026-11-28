@@ -207,6 +207,8 @@ impl<T: Transport> Driver for PrusaLinkDriver<T> {
     fn observe(&mut self) -> Result<Observation, DriverError> {
         let status = self.status().map_err(unreachable)?;
         let phase = status.phase();
+        // A printer that wants a person, such as after a filament runout.
+        let attention = status.printer == "ATTENTION";
         // Prints that Terramold did not start belong to someone else.
         let attempt = status.job.and_then(|job| {
             let state = match job.state.as_str() {
@@ -224,10 +226,13 @@ impl<T: Transport> Driver for PrusaLinkDriver<T> {
             } else {
                 job.progress
             };
+            let pause_reason =
+                (attention && state == AttemptState::Paused).then(|| "MachineAttention".into());
             Some(AttemptObservation {
                 id: job.attempt?,
                 state,
                 progress,
+                pause_reason,
             })
         });
         Ok(Observation { phase, attempt })

@@ -225,7 +225,7 @@ impl Drop for SerialDriver {
 impl Driver for SerialDriver {
     fn describe(&self) -> Description {
         let driver_type = match self.dialect {
-            Dialect::Marlin { .. } => "marlin",
+            Dialect::Marlin { .. } => "marlin-serial",
             Dialect::Grbl { .. } => "grbl",
         };
         Description {
@@ -280,6 +280,7 @@ impl Driver for SerialDriver {
                 id: run.attempt.clone(),
                 state,
                 progress,
+                pause_reason: None,
             }
         });
         Ok(Observation { phase, attempt })

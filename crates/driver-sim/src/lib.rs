@@ -32,6 +32,16 @@ pub enum Fault {
         /// How long contact stays lost.
         for_seconds: f64,
     },
+    /// The machine pauses the attempt of the given start on its own once it
+    /// reaches a fraction, as after a filament runout.
+    Interrupt {
+        /// Which physical start.
+        start: u32,
+        /// Progress at which it pauses.
+        at_fraction: f64,
+        /// The reason the machine gives, if any.
+        reason: Option<String>,
+    },
 }
 
 /// Settings of a simulated machine.
@@ -58,6 +68,8 @@ struct Run {
     start: u32,
     elapsed: f64,
     state: AttemptState,
+    pause_reason: Option<String>,
+    interrupted: bool,
 }
 
 /// A simulated controlled machine with onboard execution.
@@ -116,8 +128,22 @@ impl SimulatedMachine {
             } if *start == run.start && fraction >= *at_fraction => Some(reason.clone()),
             _ => None,
         });
+        let interruption = self.config.faults.iter().find_map(|f| match f {
+            Fault::Interrupt {
+                start,
+                at_fraction,
+                reason,
+            } if *start == run.start && fraction >= *at_fraction && !run.interrupted => {
+                Some(reason.clone())
+            }
+            _ => None,
+        });
         if let Some(reason) = failure {
             run.state = AttemptState::Failed { reason };
+        } else if let Some(reason) = interruption {
+            run.interrupted = true;
+            run.state = AttemptState::Paused;
+            run.pause_reason = reason;
         } else if run.elapsed >= duration {
             run.state = AttemptState::Succeeded;
         }
@@ -181,6 +207,7 @@ impl Driver for SimulatedMachine {
             id: r.id.clone(),
             state: r.state.clone(),
             progress: r.elapsed / duration,
+            pause_reason: r.pause_reason.clone(),
         });
         Ok(Observation { phase, attempt })
     }
@@ -220,6 +247,8 @@ impl Driver for SimulatedMachine {
             start: self.physical_starts,
             elapsed: 0.0,
             state: AttemptState::Running,
+            pause_reason: None,
+            interrupted: false,
         });
         let lost = self.config.faults.iter().find_map(|f| match f {
             Fault::LoseContactOnStart { start, for_seconds } if *start == self.physical_starts => {
@@ -248,6 +277,7 @@ impl Driver for SimulatedMachine {
         let run = self.current(attempt)?;
         if run.state == AttemptState::Paused {
             run.state = AttemptState::Running;
+            run.pause_reason = None;
         }
         Ok(())
     }

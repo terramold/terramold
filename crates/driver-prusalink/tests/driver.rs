@@ -322,3 +322,19 @@ fn pause_resume_and_cancel_act_only_on_the_current_attempt() {
         AttemptState::Cancelled
     );
 }
+
+#[test]
+fn a_printer_that_wants_a_person_says_so_with_its_pause() {
+    let mut d = staged();
+    d.start(&permit("bracket-1"), "toolpath");
+    d.pause(&AttemptId::from("bracket-1")).unwrap();
+    let attempt = d.observe().unwrap().attempt.unwrap();
+    assert_eq!(attempt.pause_reason, None, "a pause someone asked for");
+
+    let fake = d.transport_mut();
+    fake.printer = "ATTENTION".into();
+    fake.job.as_mut().unwrap().2 = "PAUSED".into();
+    let attempt = d.observe().unwrap().attempt.unwrap();
+    assert_eq!(attempt.state, AttemptState::Paused);
+    assert_eq!(attempt.pause_reason.as_deref(), Some("MachineAttention"));
+}

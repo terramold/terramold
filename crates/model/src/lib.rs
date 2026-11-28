@@ -15,7 +15,10 @@ pub mod permit;
 pub mod task;
 
 pub use condition::{ConditionStatus, Conditions};
-pub use job::{Attempt, AttemptId, Control, Input, Job, JobPhase, JobStatus, Outcome, RetryPolicy};
+pub use job::{
+    Attempt, AttemptId, Control, Input, Job, JobPhase, JobStatus, Outcome, Pause, PauseSource,
+    RetryPolicy,
+};
 pub use lifecycle::{Actor, IllegalTransition};
 pub use machine::{Integration, Lease, Machine, MachinePhase, MachineStatus, PartRemoval};
 pub use task::{OperatorTask, TaskKind, TaskPhase};

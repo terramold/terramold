@@ -88,6 +88,9 @@ pub struct AttemptObservation {
     pub state: AttemptState,
     /// Its progress, between 0 and 1.
     pub progress: f64,
+    /// Why the machine paused it, when it is paused and the machine says,
+    /// such as `MaterialRunout`.
+    pub pause_reason: Option<String>,
 }
 
 /// One observation of a machine.

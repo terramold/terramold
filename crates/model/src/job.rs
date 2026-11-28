@@ -204,6 +204,41 @@ pub enum Control {
     Cancel,
 }
 
+/// Who paused an attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PauseSource {
+    /// The requester asked for the pause.
+    Requester,
+    /// An operator paused it.
+    Operator,
+    /// The agent paused it, for example for safety.
+    Agent,
+    /// The machine paused on its own.
+    Machine,
+}
+
+impl PauseSource {
+    /// Whether the pause is an interruption that only an operator can end
+    /// (ADR 0007 of the specification).
+    pub fn is_interruption(self) -> bool {
+        matches!(self, PauseSource::Agent | PauseSource::Machine)
+    }
+}
+
+/// Why the current attempt of a Job is paused.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pause {
+    /// Who paused it.
+    pub source: PauseSource,
+    /// Why, such as `Requested` or `MaterialRunout`.
+    pub reason: String,
+    /// A message for people.
+    pub message: Option<String>,
+    /// When the pause began, in agent seconds.
+    pub since: f64,
+}
+
 /// The observed state of a Job.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,6 +249,8 @@ pub struct JobStatus {
     pub attempts: Vec<Attempt>,
     /// Progress of the current attempt, between 0 and 1.
     pub progress: Option<f64>,
+    /// Why the current attempt is paused, while the Job is `Paused`.
+    pub pause: Option<Pause>,
     /// When the Job reached a terminal phase.
     pub completion_time: Option<f64>,
 }
@@ -252,6 +289,7 @@ impl Job {
                 phase: JobPhase::Pending,
                 attempts: Vec::new(),
                 progress: None,
+                pause: None,
                 completion_time: None,
             },
         }

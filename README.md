@@ -20,6 +20,10 @@ The protocol itself is defined in
   preconditions and an explicit `Unknown` phase.
 - Operator tasks for work only a person can do, such as clearing a build
   plate or being present at a supervised machine.
+- Interruptions: a pause the machine makes, such as after a filament runout,
+  records why and opens a task that only an operator can resolve by resuming,
+  cancelling or failing the Job
+  ([ADR 0007 of the specification](https://github.com/terramold/spec/blob/main/docs/adr/0007-interruptions-need-a-person.md)).
 - Safety checks that reject G-code above a machine's temperature limits and
   inputs that do not match their digest.
 - A deterministic simulated machine with scripted faults, used by the tests.
