@@ -8,8 +8,8 @@ connect it to them.
 The protocol itself is defined in
 [terramold/spec](https://github.com/terramold/spec).
 
-> **Status:** Pre-0.1. The agent runs against simulated machines only, and
-> every interface may change.
+> **Status:** Pre-0.1. The agent runs against simulated machines and, through
+> Moonraker, Klipper printers. Every interface may change.
 
 ## What works today
 
@@ -20,18 +20,22 @@ The protocol itself is defined in
 - Safety checks that reject G-code above a machine's temperature limits and
   inputs that do not match their digest.
 - A deterministic simulated machine with scripted faults, used by the tests.
+- A driver for Klipper printers through Moonraker, which prints one file per
+  attempt so that it never starts the same attempt twice
+  ([ADR 0003](docs/adr/0003-one-file-per-attempt-on-moonraker.md)).
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
 ## Crates
 
-| Crate                                       | Purpose                                              |
-| ------------------------------------------- | ---------------------------------------------------- |
-| [`terramold-model`](crates/model)           | Resource model, Job lifecycle, start permits, checks |
-| [`terramold-driver`](crates/driver)         | The driver interface                                 |
-| [`terramold-driver-sim`](crates/driver-sim) | A simulated machine for tests and experiments        |
-| [`terramold-agent`](crates/agent)           | Scheduling and safe execution of Jobs on a machine   |
-| [`terramold-mcp`](crates/mcp)               | MCP server for AI agents, with the autonomy policy   |
+| Crate                                                   | Purpose                                              |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| [`terramold-model`](crates/model)                       | Resource model, Job lifecycle, start permits, checks |
+| [`terramold-driver`](crates/driver)                     | The driver interface                                 |
+| [`terramold-driver-sim`](crates/driver-sim)             | A simulated machine for tests and experiments        |
+| [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
+| [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
+| [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
 ## Using it from an AI agent
 
@@ -64,8 +68,8 @@ The AI client acts as an automated principal with the `observer` and
 
 ## Roadmap
 
-1. Drivers for machines with open interfaces: Moonraker (Klipper),
-   OctoPrint, PrusaLink, Marlin over serial and GRBL.
+1. Drivers for more machines with open interfaces: OctoPrint, PrusaLink,
+   Marlin over serial and GRBL.
 2. Several machines per site, queues and loading resources from the
    specification's JSON documents.
 3. A long-running agent process with a local API.
