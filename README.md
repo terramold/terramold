@@ -9,8 +9,9 @@ The protocol itself is defined in
 [terramold/spec](https://github.com/terramold/spec).
 
 > **Status:** Pre-0.1. The agent runs against simulated machines, Klipper
-> printers through Moonraker and printers behind OctoPrint. Neither driver
-> has been tested on real hardware yet, and every interface may change.
+> printers through Moonraker, printers behind OctoPrint and Prusa printers
+> through PrusaLink. No driver has been tested on real hardware yet, and
+> every interface may change.
 
 ## What works today
 
@@ -26,6 +27,8 @@ The protocol itself is defined in
   ([ADR 0003](docs/adr/0003-one-file-per-attempt-on-moonraker.md)).
 - A driver for printers behind an OctoPrint host, with the same guarantee
   ([ADR 0005](docs/adr/0005-attempt-files-on-octoprint.md)).
+- A driver for Prusa printers through PrusaLink, with digest authentication
+  ([ADR 0006](docs/adr/0006-attempt-files-on-prusalink.md)).
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
@@ -39,6 +42,7 @@ The protocol itself is defined in
 | [`terramold-driver-http`](crates/driver-http)           | HTTP transport and attempt file names for drivers    |
 | [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
 | [`terramold-driver-octoprint`](crates/driver-octoprint) | Printers behind an OctoPrint host                    |
+| [`terramold-driver-prusalink`](crates/driver-prusalink) | Prusa printers through PrusaLink                     |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
@@ -73,8 +77,7 @@ The AI client acts as an automated principal with the `observer` and
 
 ## Roadmap
 
-1. Drivers for more machines with open interfaces: PrusaLink, Marlin over
-   serial and GRBL.
+1. Drivers for machines on a serial line: Marlin and GRBL.
 2. Several machines per site, queues and loading resources from the
    specification's JSON documents.
 3. A long-running agent process with a local API.

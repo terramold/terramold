@@ -10,3 +10,4 @@ This directory records decisions about this reference implementation.
 | [0002](0002-start-permits-and-a-single-start-path.md) | Start permits and a single start path      | `Accepted` |
 | [0003](0003-one-file-per-attempt-on-moonraker.md)     | One file per attempt on Moonraker printers | `Accepted` |
 | [0005](0005-attempt-files-on-octoprint.md)            | Attempt files on OctoPrint hosts           | `Proposed` |
+| [0006](0006-attempt-files-on-prusalink.md)            | Attempt files on PrusaLink printers        | `Proposed` |
