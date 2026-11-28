@@ -92,6 +92,12 @@ fn state(driver: &mut SerialDriver) -> Option<AttemptState> {
     driver.observe().ok()?.attempt.map(|a| a.state)
 }
 
+/// Waits until the firmware has received `n` program lines, so a test acts
+/// while the line it holds is in flight.
+fn sent(firmware: &Firmware, n: usize) {
+    wait_until("the held line is sent", || firmware.program().len() >= n);
+}
+
 fn finished(driver: &mut SerialDriver, expected: AttemptState) {
     wait_until("the attempt ends", || {
         state(driver) == Some(expected.clone())
@@ -368,9 +374,7 @@ fn a_lost_line_fails_the_attempt_and_cools_the_printer_down() {
     let (firmware, mut driver) = marlin();
     firmware.hold(3);
     driver.start(&permit("bracket-1"), "toolpath");
-    wait_until("the attempt runs", || {
-        state(&mut driver) == Some(AttemptState::Running)
-    });
+    sent(&firmware, 3);
     firmware.unplug();
     wait_until("the link is down", || driver.observe().is_err());
     assert_eq!(driver.observe(), Err(DriverError::Unreachable));
@@ -397,6 +401,7 @@ fn marlin_pauses_by_holding_back_lines() {
     let (firmware, mut driver) = marlin();
     firmware.hold(2);
     driver.start(&permit("bracket-1"), "toolpath");
+    sent(&firmware, 2);
     let attempt = AttemptId::from("bracket-1");
     assert_eq!(
         driver.pause(&AttemptId::from("other")),
@@ -418,6 +423,7 @@ fn marlin_cancels_with_a_quick_stop_and_cools_down() {
     let (firmware, mut driver) = marlin();
     firmware.hold(2);
     driver.start(&permit("bracket-1"), "toolpath");
+    sent(&firmware, 2);
     let attempt = AttemptId::from("bracket-1");
     driver.cancel(&attempt).unwrap();
     firmware.release();
@@ -457,6 +463,7 @@ fn grbl_holds_resumes_and_resets_in_real_time() {
     let (firmware, mut driver) = grbl();
     firmware.hold(2);
     driver.start(&permit("cut-1"), "toolpath");
+    sent(&firmware, 2);
     let attempt = AttemptId::from("cut-1");
     driver.pause(&attempt).unwrap();
     assert!(firmware.received().contains(&"!".to_owned()));
@@ -469,6 +476,7 @@ fn grbl_holds_resumes_and_resets_in_real_time() {
     let (firmware, mut driver) = grbl();
     firmware.hold(2);
     driver.start(&permit("cut-1"), "toolpath");
+    sent(&firmware, 2);
     driver.cancel(&attempt).unwrap();
     finished(&mut driver, AttemptState::Cancelled);
     assert!(firmware.received().contains(&"<reset>".to_owned()));
