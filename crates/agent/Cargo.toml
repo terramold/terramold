@@ -1,0 +1,20 @@
+[package]
+name = "terramold-agent"
+description = "Terramold agent: schedules jobs and executes them safely on local machines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-model.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+terramold-driver-sim.workspace = true
+
+[lints]
+workspace = true
