@@ -33,6 +33,7 @@ The protocol itself is defined in
 | [`terramold-model`](crates/model)                       | Resource model, Job lifecycle, start permits, checks |
 | [`terramold-driver`](crates/driver)                     | The driver interface                                 |
 | [`terramold-driver-sim`](crates/driver-sim)             | A simulated machine for tests and experiments        |
+| [`terramold-driver-http`](crates/driver-http)           | HTTP transport and attempt file names for drivers    |
 | [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |

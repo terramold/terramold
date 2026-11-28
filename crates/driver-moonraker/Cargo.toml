@@ -10,11 +10,9 @@ authors.workspace = true
 
 [dependencies]
 terramold-driver.workspace = true
+terramold-driver-http.workspace = true
 terramold-model.workspace = true
-serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
-ureq = { version = "3.5.2", default-features = false }
 
 [dev-dependencies]
 terramold-agent.workspace = true

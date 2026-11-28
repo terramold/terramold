@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::json;
-use terramold_driver_moonraker::{HttpTransport, Transport, TransportError};
+use terramold_driver_http::{HttpTransport, Transport, TransportError};
 
 /// A request as the server received it.
 struct Received {
@@ -112,10 +112,15 @@ fn post_sends_a_json_body() {
 }
 
 #[test]
-fn upload_sends_a_multipart_form_into_the_gcodes_root() {
+fn upload_sends_a_multipart_form_with_fields_and_a_file() {
     let (address, rx) = serve_once(ok(r#"{"result":{}}"#));
     transport(&address)
-        .upload("terramold/staged/abc.gcode", b"G28\n")
+        .upload(
+            "/server/files/upload",
+            &[("root", "gcodes"), ("path", "terramold/staged")],
+            "abc.gcode",
+            b"G28\n",
+        )
         .unwrap();
     let request = rx.recv().unwrap();
     assert!(

@@ -227,16 +227,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "terramold-driver-moonraker"
+name = "terramold-driver-http"
 version = "0.0.0"
 dependencies = [
- "serde",
  "serde_json",
- "terramold-agent",
- "terramold-driver",
  "terramold-model",
  "thiserror",
  "ureq",
+]
+
+[[package]]
+name = "terramold-driver-moonraker"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "terramold-agent",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
 ]
 
 [[package]]

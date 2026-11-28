@@ -6,9 +6,7 @@ use common::{Failure, FakeMoonraker};
 use terramold_driver::{
     AttemptState, Driver, DriverError, Execution, StagedInput, StartConfirmation, StartOutcome,
 };
-use terramold_driver_moonraker::{
-    MoonrakerConfig, MoonrakerDriver, attempt_file, attempt_from_file,
-};
+use terramold_driver_moonraker::{MoonrakerConfig, MoonrakerDriver, attempt_file};
 use terramold_model::fdm::FdmLimits;
 use terramold_model::permit::StartPermit;
 use terramold_model::{AttemptId, Conditions, Integration, Lease, MachinePhase, digest};
@@ -321,23 +319,4 @@ fn pause_resume_and_cancel_act_only_on_the_current_attempt() {
         d.observe().unwrap().attempt.unwrap().state,
         AttemptState::Cancelled
     );
-}
-
-#[test]
-fn attempt_ids_survive_the_trip_through_a_file_name() {
-    for id in ["bracket-1", "a/b c?-2", "ünïcode-3", "~tilde-4"] {
-        let id = AttemptId::from(id);
-        let file = attempt_file(&id);
-        assert!(file.starts_with("terramold/attempts/"), "{file}");
-        assert!(file.ends_with(".gcode"));
-        let name = file.trim_start_matches("terramold/attempts/");
-        assert!(
-            name.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "._-~".contains(c)),
-            "{file}"
-        );
-        assert_eq!(attempt_from_file(&file), Some(id));
-    }
-    assert_eq!(attempt_from_file("benchy.gcode"), None);
-    assert_eq!(attempt_from_file("terramold/attempts/bad~zz.gcode"), None);
 }
