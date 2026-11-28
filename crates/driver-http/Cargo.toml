@@ -12,6 +12,7 @@ authors.workspace = true
 terramold-model.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+md5 = { package = "md-5", version = "0.11.0" }
 ureq = { version = "3.5.2", default-features = false }
 
 [lints]

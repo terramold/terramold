@@ -5,6 +5,7 @@
 //! named after the attempt by [`attempt_file`], so that they recognise an
 //! attempt after a restart and never send a second start for it.
 
+mod digest_auth;
 mod http;
 
 use serde_json::Value;
@@ -56,6 +57,30 @@ pub trait Transport {
         file_name: &str,
         bytes: &[u8],
     ) -> Result<Vec<u8>, TransportError>;
+
+    /// Sends a PUT request with a raw body and extra headers. APIs that do
+    /// not use it need not implement it.
+    fn put(
+        &mut self,
+        path: &str,
+        headers: &[(&str, &str)],
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        let _ = (headers, bytes);
+        Err(unsupported("PUT", path))
+    }
+
+    /// Sends a DELETE request. APIs that do not use it need not implement it.
+    fn delete(&mut self, path: &str) -> Result<Vec<u8>, TransportError> {
+        Err(unsupported("DELETE", path))
+    }
+}
+
+fn unsupported(method: &str, path: &str) -> TransportError {
+    TransportError::Status {
+        code: 405,
+        message: format!("{method} {path} is not supported by this transport"),
+    }
 }
 
 /// The file an attempt prints, relative to the machine's file root.

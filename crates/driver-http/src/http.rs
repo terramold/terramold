@@ -4,9 +4,10 @@ use std::io::ErrorKind;
 use std::time::Duration;
 
 use serde_json::Value;
-use ureq::http::Response;
-use ureq::{Agent, Body};
+use ureq::http::{Request, Response};
+use ureq::{Agent, AsSendBody, Body, SendBody};
 
+use crate::digest_auth::{Challenge, Credentials};
 use crate::{Transport, TransportError};
 
 /// Largest response body the transport reads, such as a G-code file read
@@ -19,12 +20,29 @@ pub struct HttpTransport {
     agent: Agent,
     base: String,
     api_key: Option<String>,
+    digest: Option<Credentials>,
+}
+
+/// What a request carries.
+enum Payload<'a> {
+    None,
+    Bytes {
+        content_type: String,
+        bytes: &'a [u8],
+    },
+}
+
+/// A response, read whole.
+struct Answer {
+    status: u16,
+    challenge: Option<String>,
+    body: Vec<u8>,
 }
 
 impl HttpTransport {
     /// Creates a transport for an API at `base_url`, such as
     /// `http://voron.local:7125`. `api_key` is sent as `X-Api-Key` when the
-    /// instance requires one. `timeout` bounds each request.
+    /// API requires one. `timeout` bounds each request.
     pub fn new(base_url: &str, api_key: Option<String>, timeout: Duration) -> Self {
         let agent = Agent::config_builder()
             .http_status_as_error(false)
@@ -35,33 +53,121 @@ impl HttpTransport {
             agent,
             base: base_url.trim_end_matches('/').to_owned(),
             api_key,
+            digest: None,
         }
     }
 
-    fn url(&self, path: &str) -> String {
-        format!("{}{path}", self.base)
+    /// Creates a transport that answers HTTP digest challenges (RFC 7616,
+    /// MD5) with a user name and password, as PrusaLink requires.
+    pub fn with_digest(base_url: &str, user: &str, password: &str, timeout: Duration) -> Self {
+        let mut transport = Self::new(base_url, None, timeout);
+        transport.digest = Some(Credentials::new(user, password));
+        transport
     }
 
-    fn with_key<B>(&self, request: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
-        match &self.api_key {
-            Some(key) => request.header("X-Api-Key", key),
-            None => request,
+    /// Sends a request. A request refused with a digest challenge had no
+    /// effect, so it is sent once more with an answer to the challenge.
+    fn send(
+        &mut self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        payload: Payload<'_>,
+    ) -> Result<Vec<u8>, TransportError> {
+        let mut answer = self.send_once(method, path, headers, &payload)?;
+        if answer.status == 401 {
+            let challenge = answer.challenge.as_deref().and_then(Challenge::parse);
+            if let (Some(credentials), Some(challenge)) = (self.digest.as_mut(), challenge) {
+                credentials.accept(challenge);
+                answer = self.send_once(method, path, headers, &payload)?;
+            }
         }
+        if answer.status >= 400 {
+            return Err(TransportError::Status {
+                code: answer.status,
+                message: String::from_utf8_lossy(&answer.body).into_owned(),
+            });
+        }
+        Ok(answer.body)
     }
+
+    fn send_once(
+        &mut self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        payload: &Payload<'_>,
+    ) -> Result<Answer, TransportError> {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(format!("{}{path}", self.base));
+        if let Some(key) = &self.api_key {
+            request = request.header("X-Api-Key", key);
+        }
+        if let Some(authorization) = self
+            .digest
+            .as_mut()
+            .and_then(|c| c.authorization(method, path))
+        {
+            request = request.header("Authorization", authorization);
+        }
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let response = match payload {
+            Payload::None => run(&self.agent, request.body(SendBody::none())),
+            Payload::Bytes {
+                content_type,
+                bytes,
+            } => run(
+                &self.agent,
+                request.header("Content-Type", content_type).body(*bytes),
+            ),
+        };
+        let mut response = response.map_err(classify)?;
+        let status = response.status().as_u16();
+        let challenge = response
+            .headers()
+            .get("www-authenticate")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        let body = response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_to_vec()
+            .map_err(|e| TransportError::NoAnswer(e.to_string()))?;
+        Ok(Answer {
+            status,
+            challenge,
+            body,
+        })
+    }
+}
+
+fn run<B: AsSendBody>(
+    agent: &Agent,
+    request: Result<Request<B>, ureq::http::Error>,
+) -> Result<Response<Body>, ureq::Error> {
+    agent.run(request.map_err(ureq::Error::Http)?)
 }
 
 impl Transport for HttpTransport {
     fn get(&mut self, path: &str) -> Result<Vec<u8>, TransportError> {
-        let response = self.with_key(self.agent.get(self.url(path))).call();
-        read(response)
+        self.send("GET", path, &[], Payload::None)
     }
 
     fn post(&mut self, path: &str, body: &Value) -> Result<Vec<u8>, TransportError> {
-        let response = self
-            .with_key(self.agent.post(self.url(path)))
-            .content_type("application/json")
-            .send(body.to_string());
-        read(response)
+        let body = body.to_string();
+        self.send(
+            "POST",
+            path,
+            &[],
+            Payload::Bytes {
+                content_type: "application/json".into(),
+                bytes: body.as_bytes(),
+            },
+        )
     }
 
     fn upload(
@@ -93,35 +199,41 @@ impl Transport for HttpTransport {
         );
         form.extend_from_slice(bytes);
         form.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        self.send(
+            "POST",
+            endpoint,
+            &[],
+            Payload::Bytes {
+                content_type: format!("multipart/form-data; boundary={boundary}"),
+                bytes: &form,
+            },
+        )
+    }
 
-        let response = self
-            .with_key(self.agent.post(self.url(endpoint)))
-            .content_type(format!("multipart/form-data; boundary={boundary}"))
-            .send(&form[..]);
-        read(response)
+    fn put(
+        &mut self,
+        path: &str,
+        headers: &[(&str, &str)],
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        self.send(
+            "PUT",
+            path,
+            headers,
+            Payload::Bytes {
+                content_type: "application/octet-stream".into(),
+                bytes,
+            },
+        )
+    }
+
+    fn delete(&mut self, path: &str) -> Result<Vec<u8>, TransportError> {
+        self.send("DELETE", path, &[], Payload::None)
     }
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
-}
-
-fn read(response: Result<Response<Body>, ureq::Error>) -> Result<Vec<u8>, TransportError> {
-    let mut response = response.map_err(classify)?;
-    let status = response.status().as_u16();
-    let body = response
-        .body_mut()
-        .with_config()
-        .limit(MAX_BODY)
-        .read_to_vec()
-        .map_err(|e| TransportError::NoAnswer(e.to_string()))?;
-    if status >= 400 {
-        return Err(TransportError::Status {
-            code: status,
-            message: String::from_utf8_lossy(&body).into_owned(),
-        });
-    }
-    Ok(body)
 }
 
 /// Sorts failures into those where nothing reached the API and those
@@ -131,6 +243,7 @@ fn classify(error: ureq::Error) -> TransportError {
         ureq::Error::HostNotFound
         | ureq::Error::ConnectionFailed
         | ureq::Error::BadUri(_)
+        | ureq::Error::Http(_)
         | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => {
             TransportError::NotDelivered(error.to_string())
         }
