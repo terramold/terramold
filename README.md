@@ -20,6 +20,8 @@ The protocol itself is defined in
 - Safety checks that reject G-code above a machine's temperature limits and
   inputs that do not match their digest.
 - A deterministic simulated machine with scripted faults, used by the tests.
+- An MCP server that lets AI agents observe machines, submit and cancel
+  Jobs and answer some operator tasks, within the owner's autonomy policy.
 
 ## Crates
 
@@ -29,6 +31,36 @@ The protocol itself is defined in
 | [`terramold-driver`](crates/driver)         | The driver interface                                 |
 | [`terramold-driver-sim`](crates/driver-sim) | A simulated machine for tests and experiments        |
 | [`terramold-agent`](crates/agent)           | Scheduling and safe execution of Jobs on a machine   |
+| [`terramold-mcp`](crates/mcp)               | MCP server for AI agents, with the autonomy policy   |
+
+## Using it from an AI agent
+
+`terramold-mcp` is a Model Context Protocol server over standard input and
+output. Until real drivers exist it serves one simulated FDM printer whose
+clock runs ten times faster than the wall clock:
+
+```sh
+cargo run -p terramold-mcp -- --speed 10
+```
+
+To use it from an MCP client such as Claude Desktop or Claude Code, register
+the built binary as a stdio server. The server's instructions name the demo
+input that Jobs can use.
+
+The AI client acts as an automated principal with the `observer` and
+`requester` roles, as decided in
+[ADR 0006 of the specification](https://github.com/terramold/spec/blob/main/docs/adr/0006-ai-agents-act-through-the-protocol.md):
+
+- No tool starts work. A Job starts only when the agent holds the machine's
+  lease and every precondition is met.
+- Submitting a Job waits for a person to confirm it, unless the owner passes
+  `--allow-requests`. This binary has no operator console yet, so confirmed
+  requests are only reachable through the library's `Server::approve`.
+- Cancelling a Job is allowed, because it moves the machine toward a safer
+  state.
+- Tasks that assert a physical fact, such as clearing the build plate, are
+  never completed by an AI, and only a person may declare that an unknown
+  attempt had no physical effect.
 
 ## Roadmap
 
