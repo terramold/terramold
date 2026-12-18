@@ -12,6 +12,7 @@
 //! replaces them, the next [`plan`] creates a new Job for them, which still
 //! waits for its machine's preconditions like any other.
 
+pub mod documents;
 mod fit;
 
 use std::collections::BTreeMap;
