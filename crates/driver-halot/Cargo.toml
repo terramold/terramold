@@ -1,0 +1,28 @@
+[package]
+name = "terramold-driver-halot"
+description = "Terramold driver for Creality HALOT resin printers on the local network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+des = "0.8"
+base64 = "0.22"
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"], optional = true }
+
+[dev-dependencies]
+terramold-agent.workspace = true
+
+[features]
+network = ["dep:tungstenite"]
+
+[lints]
+workspace = true
