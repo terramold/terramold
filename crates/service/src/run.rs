@@ -204,7 +204,10 @@ impl<O: Opener> Monitor<O> {
                 message,
             });
         }
-        Status { machines }
+        Status {
+            machines,
+            ..Status::default()
+        }
     }
 }
 

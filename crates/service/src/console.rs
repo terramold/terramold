@@ -7,13 +7,57 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use serde::Serialize;
-use tiny_http::{Header, Response, Server};
+use tiny_http::{Header, Method, Response, Server};
 
 /// What the console shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Status {
     /// Every configured machine.
     pub machines: Vec<MachineSummary>,
+    /// Whether this computer is part of a Terramold account.
+    pub account: Account,
+}
+
+/// Where this computer stands with a Terramold account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum Account {
+    /// Not part of an account: it only watches its machines.
+    #[default]
+    Unpaired,
+    /// Waiting for the person to type `code` at `url`.
+    Pairing {
+        /// The code to type, such as `BCDF-GHJK`.
+        code: String,
+        /// The page with the code filled in.
+        url: String,
+    },
+    /// Part of an account: it takes work from terramold.com.
+    Paired,
+    /// The last pairing did not finish.
+    Failed {
+        /// Why, for people.
+        message: String,
+    },
+}
+
+/// Something the console can ask the service to do.
+pub type Action = Arc<dyn Fn() + Send + Sync>;
+
+/// The header a request must carry to change anything. A web page cannot
+/// send it without the console's consent, which it never gives.
+pub const ACTION_HEADER: &str = "X-Terramold";
+
+/// Whether `host`, the request's Host header, names this computer. Any
+/// other name means a page reached the console by DNS rebinding.
+fn local_host(host: Option<&str>) -> bool {
+    let Some(host) = host else { return false };
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        rest.split(']').next().unwrap_or_default()
+    } else {
+        host.rsplit_once(':').map_or(host, |(name, _)| name)
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "::1")
 }
 
 /// One machine, as the console shows it.
@@ -42,6 +86,16 @@ pub struct Console {
 impl Console {
     /// Starts the console on a loopback `address`, showing `status`.
     pub fn start(address: SocketAddr, status: Arc<Mutex<Status>>) -> io::Result<Self> {
+        Self::start_with(address, status, None)
+    }
+
+    /// Starts the console like [`Console::start`]; asking it to pair this
+    /// computer runs `pair`.
+    pub fn start_with(
+        address: SocketAddr,
+        status: Arc<Mutex<Status>>,
+        pair: Option<Action>,
+    ) -> io::Result<Self> {
         if !address.ip().is_loopback() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -57,10 +111,29 @@ impl Console {
         let worker = thread::spawn(move || {
             for request in serving.incoming_requests() {
                 let snapshot = status.lock().map(|s| s.clone()).unwrap_or_default();
-                let response = match request.url() {
-                    "/api/status" => json(&snapshot),
-                    "/" => page(&snapshot),
-                    _ => Response::from_string("Not found").with_status_code(404),
+                let value = |name: &str| {
+                    request
+                        .headers()
+                        .iter()
+                        .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
+                        .map(|h| h.value.as_str().to_owned())
+                };
+                let response = if !local_host(value("Host").as_deref()) {
+                    refused()
+                } else {
+                    match (request.method(), request.url()) {
+                        (Method::Get, "/api/status") => json(&snapshot),
+                        (Method::Get, "/") => page(&snapshot),
+                        (Method::Post, "/api/pair") => match (&pair, value(ACTION_HEADER)) {
+                            (Some(pair), Some(_)) => {
+                                pair();
+                                Response::from_string("").with_status_code(202)
+                            }
+                            (None, Some(_)) => Response::from_string("").with_status_code(501),
+                            (_, None) => refused(),
+                        },
+                        _ => Response::from_string("Not found").with_status_code(404),
+                    }
                 };
                 let _ = request.respond(response);
             }
@@ -95,6 +168,10 @@ impl Drop for Console {
     }
 }
 
+fn refused() -> Response<io::Cursor<Vec<u8>>> {
+    Response::from_string("Forbidden").with_status_code(403)
+}
+
 fn header(value: &str) -> Header {
     Header::from_bytes("Content-Type", value).expect("static header is valid")
 }
@@ -127,7 +204,10 @@ li+li{border-top:1px solid var(--line)}\
 .state::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#a1a1aa}\
 .on .state::before{background:#16a34a}\
 .note{grid-column:1/-1}\
-.empty{color:var(--muted)}";
+.empty{color:var(--muted)}\
+.account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 20px}\
+.code{font:600 17px ui-monospace,monospace;letter-spacing:.08em}\
+button{font:inherit;font-weight:500;height:40px;padding:0 16px;border:0;border-radius:8px;background:#ff5a1f;color:#fff;cursor:pointer}";
 
 fn page(status: &Status) -> Response<io::Cursor<Vec<u8>>> {
     let rows: String = if status.machines.is_empty() {
@@ -160,12 +240,37 @@ fn page(status: &Status) -> Response<io::Cursor<Vec<u8>>> {
             .collect();
         format!("<ul>{items}</ul>")
     };
+    let account = match &status.account {
+        Account::Paired => "<p class=\"account\">Connected to your Terramold account.</p>".into(),
+        Account::Pairing { code, url } => format!(
+            "<p class=\"account\">Type <strong class=\"code\">{}</strong> at \
+             <a href=\"{url}\" target=\"_blank\" rel=\"noopener\">{}</a> to connect \
+             this computer.</p>",
+            escape(code),
+            escape(url.split('?').next().unwrap_or(url)),
+            url = escape(url),
+        ),
+        Account::Unpaired | Account::Failed { .. } => {
+            let note = match &status.account {
+                Account::Failed { message } => {
+                    format!("<span class=\"note\">{}</span>", escape(message))
+                }
+                _ => String::new(),
+            };
+            format!(
+                "<p class=\"account\"><button type=\"button\" onclick=\"\
+                 fetch('/api/pair',{{method:'POST',headers:{{'{ACTION_HEADER}':'1'}}}})\
+                 .then(()=>setTimeout(()=>location.reload(),1500))\">\
+                 Connect to your account</button>{note}</p>"
+            )
+        }
+    };
     let body = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>Terramold</title><meta http-equiv=\"refresh\" content=\"5\">\
          <style>{STYLE}</style></head><body><header><span class=\"mark\"></span>\
-         <h1>Terramold on this computer</h1></header>{rows}</body></html>"
+         <h1>Terramold on this computer</h1></header>{account}{rows}</body></html>"
     );
     Response::from_string(body).with_header(header("text/html; charset=utf-8"))
 }

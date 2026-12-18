@@ -14,7 +14,7 @@ use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
 use terramold_prepare::{CommandPreparer, GcodePreparer, Registry, catalog};
 use terramold_service::cloud::{Cloud, HttpJson};
 use terramold_service::config::{self, Connection, Dialect, SiteConfig};
-use terramold_service::console::{Console, MachineSummary, Status};
+use terramold_service::console::{Account, Console, MachineSummary, Status};
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
 use terramold_service::run::{Monitor, SerialOpener, open_machine};
@@ -94,7 +94,17 @@ fn serve(args: &[String]) -> Result<(), String> {
     let path = config_path(args)?;
     let site = config::load(&path)?;
     let status = Arc::new(Mutex::new(Status::default()));
-    let console = Console::start(site.console.address, Arc::clone(&status))
+    let credential_file = path.with_file_name("credential.json");
+    let api = api(args);
+    let pairing = Arc::new(Mutex::new(false));
+    let pair_action = {
+        let (status, credential_file, api) =
+            (Arc::clone(&status), credential_file.clone(), api.clone());
+        let pairing = Arc::clone(&pairing);
+        Arc::new(move || start_pairing(&status, &credential_file, &api, &pairing))
+            as terramold_service::console::Action
+    };
+    let console = Console::start_with(site.console.address, Arc::clone(&status), Some(pair_action))
         .map_err(|e| format!("cannot start the console: {e}"))?;
     println!(
         "Terramold is watching {} machine(s) from {}",
@@ -102,26 +112,69 @@ fn serve(args: &[String]) -> Result<(), String> {
         path.display()
     );
     println!("Console: http://{}", console.address());
-    let credential_file = path.with_file_name("credential.json");
-    if let Some(credential) = pair::load(&credential_file)? {
-        return serve_paired(
-            &path,
-            &site,
-            credential,
-            &credential_file,
-            &api(args),
-            &status,
-        );
-    }
-    println!("Not paired: watching only. Run `terramold pair` to take work from terramold.com.");
-    let mut monitor = Monitor::new(site.machines, SerialOpener, 5);
-    loop {
-        let now = monitor.tick();
-        if let Ok(mut shared) = status.lock() {
-            *shared = now;
+    if pair::load(&credential_file)?.is_none() {
+        println!("Not paired: watching only. Connect it to your account from the console.");
+        let mut monitor = Monitor::new(site.machines.clone(), SerialOpener, 5);
+        while pair::load(&credential_file)?.is_none() {
+            let now = monitor.tick();
+            if let Ok(mut shared) = status.lock() {
+                shared.machines = now.machines;
+            }
+            thread::sleep(Duration::from_secs(2));
         }
-        thread::sleep(Duration::from_secs(2));
     }
+    let credential =
+        pair::load(&credential_file)?.ok_or_else(|| "the pairing disappeared".to_string())?;
+    if let Ok(mut shared) = status.lock() {
+        shared.account = Account::Paired;
+    }
+    serve_paired(&path, &site, credential, &credential_file, &api, &status)
+}
+
+/// Starts pairing this computer in the background, unless it already is
+/// pairing, and shows the code on the console.
+fn start_pairing(
+    status: &Arc<Mutex<Status>>,
+    credential_file: &Path,
+    api: &str,
+    busy: &Arc<Mutex<bool>>,
+) {
+    {
+        let Ok(mut busy) = busy.lock() else { return };
+        if *busy || matches!(pair::load(credential_file), Ok(Some(_))) {
+            return;
+        }
+        *busy = true;
+    }
+    let (status, credential_file, api) = (
+        Arc::clone(status),
+        credential_file.to_path_buf(),
+        api.to_string(),
+    );
+    let set = move |account: Account| {
+        if let Ok(mut shared) = status.lock() {
+            shared.account = account;
+        }
+    };
+    let busy = Arc::clone(busy);
+    thread::spawn(move || {
+        let http = HttpForm::default();
+        let outcome = pair::start(&http, &api, &computer_name()).and_then(|pairing| {
+            set(Account::Pairing {
+                code: pairing.user_code.clone(),
+                url: pairing.verification_uri_complete.clone(),
+            });
+            let credential = pair::pair(&http, &api, &pairing, &mut thread::sleep)?;
+            pair::save(&credential_file, &credential)
+        });
+        match outcome {
+            Ok(()) => set(Account::Paired),
+            Err(message) => set(Account::Failed { message }),
+        }
+        if let Ok(mut busy) = busy.lock() {
+            *busy = false;
+        }
+    });
 }
 
 fn capitalized(word: &str) -> String {
@@ -224,7 +277,7 @@ fn serve_paired(
             .collect();
         machines.extend(missing.iter().cloned());
         if let Ok(mut shared) = status.lock() {
-            *shared = Status { machines };
+            shared.machines = machines;
         }
         thread::sleep(Duration::from_secs(5));
     }
