@@ -11,6 +11,7 @@
 pub mod catalog;
 pub mod command;
 pub mod gcode;
+pub mod install;
 pub mod limits;
 pub mod version;
 
