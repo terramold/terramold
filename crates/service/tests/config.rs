@@ -156,3 +156,20 @@ fn a_controller_on_the_network_is_reached_by_address() {
         }
     );
 }
+
+#[test]
+fn a_resin_printer_that_speaks_sdcp_is_reached_by_address() {
+    let config: SiteConfig = serde_json::from_str(
+        r#"{ "machines": [ { "name": "saturn", "dialect": "sdcp",
+             "connection": { "sdcp": { "host": "192.168.0.50" } } } ] }"#,
+    )
+    .unwrap();
+    assert_eq!(config.machines[0].dialect, Dialect::Sdcp);
+    assert_eq!(
+        config.machines[0].connection,
+        Connection::Sdcp {
+            host: "192.168.0.50".into(),
+            extension: "goo".into()
+        }
+    );
+}

@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use terramold_driver::Driver;
 use terramold_driver_bambu::network::{LanLink, LanSettings};
 use terramold_driver_bambu::{BambuConfig, BambuDriver};
+use terramold_driver_sdcp::network::{SdcpLink, discover};
+use terramold_driver_sdcp::{SdcpConfig, SdcpDriver};
 use terramold_driver_serial::{GrblLimits, LinkConfig, Port, SerialDriver};
 use terramold_model::MachinePhase;
 use terramold_model::fdm::FdmLimits;
@@ -43,7 +45,9 @@ fn line_driver<P: Port>(
                 .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
         },
         Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
-        Dialect::Bambu => return Err("a Bambu Lab printer is reached with bambuLan".into()),
+        Dialect::Bambu | Dialect::Sdcp => {
+            return Err("this printer is reached over its own network connection".into());
+        }
     };
     Ok(Box::new(SerialDriver::new(
         port,
@@ -77,6 +81,14 @@ pub fn open_machine(
         Connection::Tcp { host, port } => {
             let port = terramold_driver_serial::connect(host, *port).map_err(|e| e.to_string())?;
             Ok((line_driver(port, machine, fdm_limits)?, None))
+        }
+        Connection::Sdcp { host, extension } => {
+            let found = discover(host).map_err(|e| e.to_string())?;
+            let link = SdcpLink::connect(&found).map_err(|e| e.to_string())?;
+            let config = SdcpConfig {
+                extension: extension.clone(),
+            };
+            Ok((Box::new(SdcpDriver::new(link, config)), None))
         }
         Connection::BambuLan {
             host,
@@ -197,5 +209,6 @@ fn firmware(dialect: Dialect) -> &'static str {
         Dialect::Grbl => "grbl",
         Dialect::Marlin => "marlin",
         Dialect::Bambu => "bambu",
+        Dialect::Sdcp => "sdcp",
     }
 }

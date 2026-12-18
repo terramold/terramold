@@ -94,3 +94,14 @@ fn a_resin_printer_offers_the_specification_s_resin_profile() {
     let resin = station(&machine("halot", Dialect::Marlin), &config, sim());
     assert_eq!(resin.candidate.processes, ["terramold.com/resin"]);
 }
+
+#[test]
+fn an_sdcp_printer_makes_resin_parts() {
+    let saturn = station(
+        &machine("saturn", Dialect::Sdcp),
+        &SiteConfig::default(),
+        sim(),
+    );
+    assert_eq!(saturn.candidate.processes, ["terramold.com/resin"]);
+    assert_eq!(saturn.driver, "elegoo-sdcp");
+}
