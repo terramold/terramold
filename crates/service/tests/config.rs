@@ -173,3 +173,26 @@ fn a_resin_printer_that_speaks_sdcp_is_reached_by_address() {
         }
     );
 }
+
+#[test]
+fn a_halot_printer_is_reached_by_address_and_screen_password() {
+    let config: SiteConfig = serde_json::from_str(
+        r#"{ "machines": [ { "name": "halot", "dialect": "halot",
+             "connection": { "halot": { "host": "192.168.0.60", "password": "4321" } } } ] }"#,
+    )
+    .unwrap();
+    let halot = &config.machines[0];
+    assert_eq!(halot.dialect, Dialect::Halot);
+    assert_eq!(
+        halot.connection,
+        Connection::Halot {
+            host: "192.168.0.60".into(),
+            password: "4321".into(),
+            extension: "cxdlpv4".into(),
+        }
+    );
+    assert!(
+        !format!("{halot:?}").contains("4321"),
+        "the screen password never shows in logs"
+    );
+}

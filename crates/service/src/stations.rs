@@ -13,7 +13,7 @@ fn usual_process(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Grbl => "cnc",
         Dialect::Marlin | Dialect::Bambu => "fdm",
-        Dialect::Sdcp => "terramold.com/resin",
+        Dialect::Sdcp | Dialect::Halot => "terramold.com/resin",
     }
 }
 
@@ -23,6 +23,7 @@ fn firmware(dialect: Dialect) -> &'static str {
         Dialect::Marlin => "marlin",
         Dialect::Bambu => "bambu-lan",
         Dialect::Sdcp => "elegoo-sdcp",
+        Dialect::Halot => "creality-halot",
     }
 }
 

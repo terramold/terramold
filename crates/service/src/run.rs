@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use terramold_driver::Driver;
 use terramold_driver_bambu::network::{LanLink, LanSettings};
 use terramold_driver_bambu::{BambuConfig, BambuDriver};
+use terramold_driver_halot::network::HalotLink;
+use terramold_driver_halot::{HalotConfig, HalotDriver};
 use terramold_driver_sdcp::network::{SdcpLink, discover};
 use terramold_driver_sdcp::{SdcpConfig, SdcpDriver};
 use terramold_driver_serial::{GrblLimits, LinkConfig, Port, SerialDriver};
@@ -45,7 +47,7 @@ fn line_driver<P: Port>(
                 .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
         },
         Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
-        Dialect::Bambu | Dialect::Sdcp => {
+        Dialect::Bambu | Dialect::Sdcp | Dialect::Halot => {
             return Err("this printer is reached over its own network connection".into());
         }
     };
@@ -89,6 +91,17 @@ pub fn open_machine(
                 extension: extension.clone(),
             };
             Ok((Box::new(SdcpDriver::new(link, config)), None))
+        }
+        Connection::Halot {
+            host,
+            password,
+            extension,
+        } => {
+            let link = HalotLink::new(host, password).map_err(|e| e.to_string())?;
+            let config = HalotConfig {
+                extension: extension.clone(),
+            };
+            Ok((Box::new(HalotDriver::new(link, config)), None))
         }
         Connection::BambuLan {
             host,
@@ -210,5 +223,6 @@ fn firmware(dialect: Dialect) -> &'static str {
         Dialect::Marlin => "marlin",
         Dialect::Bambu => "bambu",
         Dialect::Sdcp => "sdcp",
+        Dialect::Halot => "halot",
     }
 }

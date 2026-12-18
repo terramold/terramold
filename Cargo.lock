@@ -1076,6 +1076,7 @@ dependencies = [
  "terramold-batch",
  "terramold-driver",
  "terramold-driver-bambu",
+ "terramold-driver-halot",
  "terramold-driver-sdcp",
  "terramold-driver-serial",
  "terramold-driver-sim",

@@ -105,3 +105,14 @@ fn an_sdcp_printer_makes_resin_parts() {
     assert_eq!(saturn.candidate.processes, ["terramold.com/resin"]);
     assert_eq!(saturn.driver, "elegoo-sdcp");
 }
+
+#[test]
+fn a_halot_printer_makes_resin_parts() {
+    let halot = station(
+        &machine("halot", Dialect::Halot),
+        &SiteConfig::default(),
+        sim(),
+    );
+    assert_eq!(halot.candidate.processes, ["terramold.com/resin"]);
+    assert_eq!(halot.driver, "creality-halot");
+}

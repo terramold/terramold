@@ -94,6 +94,8 @@ pub enum Dialect {
     Bambu,
     /// Resin printers that speak SDCP, such as Elegoo's.
     Sdcp,
+    /// Creality HALOT resin printers.
+    Halot,
 }
 
 /// How the agent reaches a machine.
@@ -126,6 +128,16 @@ pub enum Connection {
         #[serde(default = "default_sdcp_extension")]
         extension: String,
     },
+    /// A Creality HALOT resin printer on the local network.
+    Halot {
+        /// Its address on the local network.
+        host: String,
+        /// The password set on its screen.
+        password: String,
+        /// The extension of the files it prints, such as `cxdlpv4`.
+        #[serde(default = "default_halot_extension")]
+        extension: String,
+    },
     /// A Bambu Lab printer in LAN mode with Developer Mode on.
     #[serde(rename_all = "camelCase")]
     BambuLan {
@@ -154,6 +166,13 @@ impl std::fmt::Debug for Connection {
                 .field("host", host)
                 .field("extension", extension)
                 .finish(),
+            Connection::Halot {
+                host, extension, ..
+            } => f
+                .debug_struct("Halot")
+                .field("host", host)
+                .field("extension", extension)
+                .finish_non_exhaustive(),
             Connection::Tcp { host, port } => f
                 .debug_struct("Tcp")
                 .field("host", host)
@@ -176,6 +195,10 @@ impl std::fmt::Debug for Connection {
 
 fn default_sdcp_extension() -> String {
     "goo".into()
+}
+
+fn default_halot_extension() -> String {
+    "cxdlpv4".into()
 }
 
 fn default_tcp_port() -> u16 {
@@ -212,7 +235,10 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
     for (path, dialect) in found {
         let known = config.machines.iter().any(|m| match &m.connection {
             Connection::Serial { path: p, .. } => p == path,
-            Connection::Tcp { .. } | Connection::Sdcp { .. } | Connection::BambuLan { .. } => false,
+            Connection::Tcp { .. }
+            | Connection::Sdcp { .. }
+            | Connection::Halot { .. }
+            | Connection::BambuLan { .. } => false,
         });
         if known {
             continue;
@@ -222,6 +248,7 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
             Dialect::Marlin => "marlin",
             Dialect::Bambu => "bambu",
             Dialect::Sdcp => "sdcp",
+            Dialect::Halot => "halot",
         };
         let name = (1..)
             .map(|n| format!("{prefix}-{n}"))
