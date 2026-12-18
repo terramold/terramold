@@ -109,3 +109,27 @@ fn probing_only_asks_questions() {
         );
     }
 }
+
+#[test]
+fn only_usb_serial_devices_are_candidates() {
+    use terramold_driver_serial::discover::is_candidate;
+    for name in [
+        "/dev/cu.usbserial-1420",
+        "/dev/cu.wchusbserial1420",
+        "/dev/cu.usbmodem14101",
+        "/dev/cu.SLAB_USBtoUART",
+        "/dev/ttyUSB0",
+        "/dev/ttyACM0",
+        "COM3",
+    ] {
+        assert!(is_candidate(name), "{name} should be probed");
+    }
+    for name in [
+        "/dev/cu.BLTH",
+        "/dev/cu.Bluetooth-Incoming-Port",
+        "/dev/tty.usbserial-1420",
+        "/dev/ttyS0",
+    ] {
+        assert!(!is_candidate(name), "{name} should be skipped");
+    }
+}

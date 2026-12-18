@@ -134,15 +134,29 @@ fn status_state(line: &str) -> Option<String> {
     (!state.is_empty()).then(|| state.to_owned())
 }
 
-/// Serial devices that may be machines, without Bluetooth and, on macOS,
-/// without the `tty.` twin of each `cu.` device.
+/// Whether a serial device name looks like a USB serial adapter that may
+/// lead to a machine: not Bluetooth, not a built-in serial port and, on
+/// macOS, the `cu.` device rather than its `tty.` twin.
+pub fn is_candidate(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    if lower.starts_with("com") {
+        return true;
+    }
+    if lower.starts_with("/dev/tty.") {
+        return false;
+    }
+    ["usb", "acm", "wch", "slab"]
+        .iter()
+        .any(|k| lower.contains(k))
+}
+
+/// Serial devices that may be machines, in name order.
 pub fn candidates() -> Vec<String> {
     let mut ports: Vec<String> = serialport::available_ports()
         .unwrap_or_default()
         .into_iter()
         .map(|p| p.port_name)
-        .filter(|name| !name.to_lowercase().contains("bluetooth"))
-        .filter(|name| !name.starts_with("/dev/tty.") || cfg!(not(target_os = "macos")))
+        .filter(|name| is_candidate(name))
         .collect();
     ports.sort();
     ports
