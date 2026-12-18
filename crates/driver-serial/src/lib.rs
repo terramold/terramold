@@ -14,6 +14,7 @@
 //! sender does. When the line is lost during an attempt, the attempt has
 //! failed and the machine is stopped as soon as it answers again.
 
+pub mod discover;
 mod port;
 pub mod protocol;
 mod worker;
