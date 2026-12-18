@@ -4,6 +4,7 @@ members = [
     "crates/model",
     "crates/driver",
     "crates/driver-sim",
+    "crates/driver-bambu",
     "crates/driver-http",
     "crates/driver-moonraker",
     "crates/driver-octoprint",
