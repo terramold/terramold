@@ -43,6 +43,7 @@ fn the_catalog_covers_the_common_tools() {
         "curaengine",
         "kirimoto",
         "uvtools",
+        "openresin",
     ] {
         assert!(types.iter().any(|x| x == t), "missing {t}");
     }
@@ -124,4 +125,24 @@ fn the_registry_finds_a_preparer_by_type_and_version() {
             .is_none()
     );
     assert!(registry.find("orcaslicer", None).is_none());
+}
+
+#[test]
+fn fdm_slicers_know_the_names_of_machine_bound_settings() {
+    for s in catalog::built_in() {
+        if ["orcaslicer", "prusaslicer", "superslicer", "curaengine"]
+            .contains(&s.preparer_type.as_str())
+        {
+            assert!(
+                s.setting_names.contains_key("nozzleDiameter"),
+                "{} cannot adapt the nozzle",
+                s.preparer_type
+            );
+            assert!(
+                s.setting_names.contains_key("layerHeight"),
+                "{}",
+                s.preparer_type
+            );
+        }
+    }
 }

@@ -196,3 +196,87 @@ fn prepared_gcode_over_the_limits_is_refused() {
         .unwrap_err();
     assert_eq!(err.reason, FailureReason::LimitExceeded);
 }
+
+#[test]
+fn settings_take_the_names_the_tool_uses() {
+    let dir = common::temp_dir("cmd-setting-names");
+    let tool = fake_tool(&dir, "cp \"$5\" \"$3\"");
+    let mut s = spec(&tool);
+    s.setting_names
+        .insert("nozzleDiameter".into(), "nozzle_diameter".into());
+    let p = CommandPreparer::new(s).unwrap();
+    let mut req = request(&dir);
+    req.settings = serde_json::json!({ "nozzleDiameter": 0.6, "power": 0.5 });
+    let out = p.prepare_unchecked(&req).unwrap();
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&out.output).unwrap()).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({ "nozzle_diameter": 0.6, "power": 0.5 })
+    );
+}
+
+#[test]
+fn ini_settings_are_written_as_key_value_lines() {
+    let dir = common::temp_dir("cmd-ini");
+    let tool = fake_tool(&dir, "cp \"$5\" \"$3\"");
+    let mut s = spec(&tool);
+    s.settings_extension = "ini".into();
+    s.setting_names
+        .insert("layerHeight".into(), "layer_height".into());
+    let p = CommandPreparer::new(s).unwrap();
+    let mut req = request(&dir);
+    req.settings = serde_json::json!({ "layerHeight": 0.2, "perimeters": 3, "label": "strong" });
+    let out = p.prepare_unchecked(&req).unwrap();
+    let written = std::fs::read_to_string(&out.output).unwrap();
+    assert_eq!(
+        written,
+        "label = strong\nlayer_height = 0.2\nperimeters = 3\n"
+    );
+}
+
+#[test]
+fn arguments_can_name_a_setting() {
+    let dir = common::temp_dir("cmd-setting-arg");
+    let tool = fake_tool(&dir, "echo \"$1\" > \"$3\"");
+    let mut s = spec(&tool);
+    s.args = vec![
+        "{setting:printerProfile}".into(),
+        "--out".into(),
+        "{output}".into(),
+    ];
+    let p = CommandPreparer::new(s).unwrap();
+    let mut req = request(&dir);
+    req.settings = serde_json::json!({ "printerProfile": "creality-halot-r6" });
+    let out = p.prepare_unchecked(&req).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&out.output).unwrap(),
+        "creality-halot-r6\n"
+    );
+}
+
+#[test]
+fn the_output_extension_can_follow_a_setting() {
+    let dir = common::temp_dir("cmd-setting-ext");
+    let tool = fake_tool(&dir, "echo layers > \"$3\"");
+    let mut s = spec(&tool);
+    s.output_extension = "{setting:fileFormat}".into();
+    let p = CommandPreparer::new(s).unwrap();
+    let mut req = request(&dir);
+    req.settings = serde_json::json!({ "fileFormat": "cxdlpv4" });
+    let out = p.prepare_unchecked(&req).unwrap();
+    assert_eq!(out.output.extension().unwrap(), "cxdlpv4");
+}
+
+#[test]
+fn an_output_extension_that_is_not_a_plain_word_is_refused() {
+    let dir = common::temp_dir("cmd-setting-ext-bad");
+    let tool = fake_tool(&dir, "echo layers > \"$3\"");
+    let mut s = spec(&tool);
+    s.output_extension = "{setting:fileFormat}".into();
+    let p = CommandPreparer::new(s).unwrap();
+    let mut req = request(&dir);
+    req.settings = serde_json::json!({ "fileFormat": "../../escape" });
+    let err = p.prepare_unchecked(&req).unwrap_err();
+    assert_eq!(err.reason, FailureReason::InvalidSettings);
+}

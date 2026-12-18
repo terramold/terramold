@@ -37,21 +37,21 @@ pub fn built_in() -> Vec<ToolSpec> {
         // FDM slicers (AGPL-3.0), run as separate programs only.
         spec(serde_json::json!({
             "type": "orcaslicer", "processes": ["fdm"], "accepts": [STL, THREE_MF, STEP],
-            "produces": crate::GCODE, "program": "orca-slicer",
+            "produces": crate::GCODE, "program": "orca-slicer", "settingNames": { "nozzleDiameter": "nozzle_diameter", "layerHeight": "layer_height", "wallLoops": "wall_loops" },
             "args": ["--load-settings", "{settingsFile}", "--slice", "0",
                      "--outputdir", "{outputDir}", "{input}"],
             "timeoutSeconds": 1800,
         })),
         spec(serde_json::json!({
             "type": "prusaslicer", "processes": ["fdm"], "accepts": [STL, THREE_MF, STEP],
-            "produces": crate::GCODE, "program": "prusa-slicer", "settingsExtension": "ini",
+            "produces": crate::GCODE, "program": "prusa-slicer", "settingsExtension": "ini", "settingNames": { "nozzleDiameter": "nozzle_diameter", "layerHeight": "layer_height", "wallLoops": "perimeters" },
             "args": ["--export-gcode", "--load", "{settingsFile}", "--output", "{output}",
                      "{input}"],
             "timeoutSeconds": 1800,
         })),
         spec(serde_json::json!({
             "type": "superslicer", "processes": ["fdm"], "accepts": [STL, THREE_MF, STEP],
-            "produces": crate::GCODE, "program": "superslicer", "settingsExtension": "ini",
+            "produces": crate::GCODE, "program": "superslicer", "settingsExtension": "ini", "settingNames": { "nozzleDiameter": "nozzle_diameter", "layerHeight": "layer_height", "wallLoops": "perimeters" },
             "args": ["--export-gcode", "--load", "{settingsFile}", "--output", "{output}",
                      "{input}"],
             "timeoutSeconds": 1800,
@@ -59,7 +59,7 @@ pub fn built_in() -> Vec<ToolSpec> {
         // Cura's slicing engine (AGPL-3.0); settings are a machine definition.
         spec(serde_json::json!({
             "type": "curaengine", "processes": ["fdm"], "accepts": [STL],
-            "produces": crate::GCODE, "program": "CuraEngine", "versionArgs": ["help"],
+            "produces": crate::GCODE, "program": "CuraEngine", "versionArgs": ["help"], "settingNames": { "nozzleDiameter": "machine_nozzle_size", "layerHeight": "layer_height", "wallLoops": "wall_line_count" },
             "args": ["slice", "-j", "{settingsFile}", "-l", "{input}", "-o", "{output}"],
             "timeoutSeconds": 1800,
         })),
@@ -77,6 +77,16 @@ pub fn built_in() -> Vec<ToolSpec> {
             "accepts": ["application/octet-stream"], "produces": "application/octet-stream",
             "program": "UVtoolsCmd", "outputExtension": "ctb",
             "args": ["convert", "{input}", "{output}"],
+            "timeoutSeconds": 1800,
+        })),
+        // Slices meshes for MSLA resin printers of many brands (GPL-3.0). The
+        // printer profile and its file format are machine-bound settings.
+        spec(serde_json::json!({
+            "type": "openresin", "processes": ["resin"], "accepts": [STL, THREE_MF],
+            "produces": "application/octet-stream", "program": "openresin",
+            "outputExtension": "{setting:fileFormat}",
+            "args": ["slice", "{input}", "-p", "{setting:printerProfile}", "--supports",
+                     "-o", "{output}"],
             "timeoutSeconds": 1800,
         })),
     ]

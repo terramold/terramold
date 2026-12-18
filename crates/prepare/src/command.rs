@@ -7,6 +7,7 @@
 //! a time limit and a limit on the size of its output. It is never linked
 //! into the agent, so its license stays its own.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -26,6 +27,7 @@ use crate::{
 /// - `{output}`: the output file, or `{outputDir}`: a directory the tool
 ///   writes into, from which the single file it wrote is taken;
 /// - `{settingsFile}`: the Job's settings, in the tool's own format;
+/// - `{setting:NAME}`: the value of one setting, such as a printer profile;
 /// - `{requestFile}`: the settings, material preset and machine profile as
 ///   one JSON document, for wrapper scripts;
 /// - `{materialPreset}`: the material preset's name.
@@ -51,6 +53,10 @@ pub struct ToolSpec {
     /// The extension of `{settingsFile}`, such as `json` or `ini`.
     #[serde(default = "default_settings_extension")]
     pub settings_extension: String,
+    /// Names the tool uses for Terramold setting names, such as
+    /// `nozzleDiameter` to `nozzle_diameter`. Values are passed unchanged.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub setting_names: BTreeMap<String, String>,
     /// The extension of `{output}`.
     #[serde(default = "default_output_extension")]
     pub output_extension: String,
@@ -121,6 +127,37 @@ impl CommandPreparer {
         })
     }
 
+    /// The settings as the tool reads them: renamed to the tool's own
+    /// names, and as `key = value` lines when the tool reads INI files.
+    fn settings_text(&self, settings: &serde_json::Value) -> String {
+        let serde_json::Value::Object(map) = settings else {
+            return match settings {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Null => "{}".to_string(),
+                other => other.to_string(),
+            };
+        };
+        let renamed: serde_json::Map<String, serde_json::Value> = map
+            .iter()
+            .map(|(k, v)| {
+                let name = self.spec.setting_names.get(k).unwrap_or(k);
+                (name.clone(), v.clone())
+            })
+            .collect();
+        if self.spec.settings_extension != "ini" {
+            return serde_json::Value::Object(renamed).to_string();
+        }
+        let mut lines: Vec<String> = renamed
+            .iter()
+            .map(|(k, v)| match v {
+                serde_json::Value::String(s) => format!("{k} = {s}"),
+                other => format!("{k} = {other}"),
+            })
+            .collect();
+        lines.sort();
+        lines.iter().map(|l| format!("{l}\n")).collect()
+    }
+
     /// The tool's description.
     pub fn spec(&self) -> &ToolSpec {
         &self.spec
@@ -164,11 +201,7 @@ impl CommandPreparer {
             copied.push(path);
         }
         let settings_file = work.join(format!("settings.{}", self.spec.settings_extension));
-        let settings_text = match &request.settings {
-            serde_json::Value::String(s) => s.clone(),
-            serde_json::Value::Null => "{}".to_string(),
-            other => other.to_string(),
-        };
+        let settings_text = self.settings_text(&request.settings);
         std::fs::write(&settings_file, settings_text).map_err(crate::io_failure)?;
         let request_file = work.join("request.json");
         let request_doc = serde_json::json!({
@@ -177,7 +210,14 @@ impl CommandPreparer {
             "machine": request.machine,
         });
         std::fs::write(&request_file, request_doc.to_string()).map_err(crate::io_failure)?;
-        let output = out_dir.join(format!("output.{}", self.spec.output_extension));
+        let extension = fill_settings(&self.spec.output_extension, &request.settings);
+        if extension.is_empty() || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(Failure::new(
+                FailureReason::InvalidSettings,
+                format!("The output extension {extension:?} is not a plain word."),
+            ));
+        }
+        let output = out_dir.join(format!("output.{extension}"));
 
         let fill = |arg: &str| {
             arg.replace("{input}", &copied[0].to_string_lossy())
@@ -191,6 +231,7 @@ impl CommandPreparer {
                     request.material_preset.as_deref().unwrap_or(""),
                 )
         };
+        let fill = |arg: &str| fill_settings(&fill(arg), &request.settings);
         let args: Vec<String> = self.spec.args.iter().map(|a| fill(a)).collect();
 
         let stdout = std::fs::File::create(work.join("stdout.log")).map_err(crate::io_failure)?;
@@ -412,4 +453,26 @@ fn log_tail(work: &Path) -> String {
     let chars: Vec<char> = text.chars().collect();
     let start = chars.len().saturating_sub(500);
     chars[start..].iter().collect()
+}
+
+/// Replaces each `{setting:NAME}` with the value of the setting `NAME`, or
+/// with nothing when the settings do not hold it.
+fn fill_settings(arg: &str, settings: &serde_json::Value) -> String {
+    let mut out = String::new();
+    let mut rest = arg;
+    while let Some(start) = rest.find("{setting:") {
+        let Some(len) = rest[start..].find('}') else {
+            break;
+        };
+        out.push_str(&rest[..start]);
+        let name = &rest[start + "{setting:".len()..start + len];
+        match settings.get(name) {
+            Some(serde_json::Value::String(s)) => out.push_str(s),
+            Some(serde_json::Value::Null) | None => {}
+            Some(other) => out.push_str(&other.to_string()),
+        }
+        rest = &rest[start + len + 1..];
+    }
+    out.push_str(rest);
+    out
 }
