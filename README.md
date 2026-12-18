@@ -66,6 +66,7 @@ The protocol itself is defined in
 | [`terramold-prepare`](crates/prepare)                   | Preparers: G-code checks and slicer and CAM tools    |
 | [`terramold-batch`](crates/batch)                       | Batches split into Jobs over a site's machines       |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
+| [`terramold-service`](crates/service)                   | The `terramold` command: service, console, discovery |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
 ## Using it from an AI agent

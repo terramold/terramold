@@ -12,6 +12,7 @@ members = [
     "crates/prepare",
     "crates/batch",
     "crates/agent",
+    "crates/service",
     "crates/mcp",
 ]
 
