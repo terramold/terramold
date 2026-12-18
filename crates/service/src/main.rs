@@ -13,11 +13,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
 use terramold_prepare::{CommandPreparer, GcodePreparer, Registry, catalog};
 use terramold_service::cloud::{Cloud, HttpJson};
-use terramold_service::config::{self, Dialect, SiteConfig};
+use terramold_service::config::{self, Connection, Dialect, SiteConfig};
 use terramold_service::console::{Console, MachineSummary, Status};
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
-use terramold_service::run::{Monitor, Opener, SerialOpener};
+use terramold_service::run::{Monitor, SerialOpener, open_machine};
 use terramold_service::stations;
 use terramold_service::work::HttpFiles;
 use terramold_service::workshop::{Context, Workshop, load_ledger, save_ledger};
@@ -156,9 +156,23 @@ fn serve_paired(
 ) -> Result<(), String> {
     let mut stations = Vec::new();
     let mut missing = Vec::new();
-    for machine in &site.machines {
-        match SerialOpener.open(machine) {
-            Ok(driver) => stations.push(stations::station(machine, site, driver)),
+    let mut pinned = site.clone();
+    for (index, machine) in site.machines.iter().enumerate() {
+        match open_machine(machine, site.setup.get(&machine.name)) {
+            Ok((driver, pin)) => {
+                if let (
+                    Some(pin),
+                    Connection::BambuLan {
+                        certificate_sha256, ..
+                    },
+                ) = (pin, &mut pinned.machines[index].connection)
+                {
+                    *certificate_sha256 = Some(pin);
+                    config::save(config_file, &pinned)?;
+                    println!("Pinned the certificate of {}", machine.name);
+                }
+                stations.push(stations::station(machine, site, driver));
+            }
             Err(reason) => missing.push(MachineSummary {
                 name: machine.name.clone(),
                 firmware: format!("{:?}", machine.dialect).to_lowercase(),

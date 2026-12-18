@@ -47,6 +47,9 @@ pub struct MachineSetup {
     pub max_nozzle_temperature: Option<f64>,
     /// Highest bed temperature, for printers.
     pub max_bed_temperature: Option<f64>,
+    /// Bambu Lab: whether prints take filament from the AMS.
+    #[serde(default)]
+    pub use_ams: bool,
 }
 
 /// The local console.
@@ -87,10 +90,12 @@ pub enum Dialect {
     Grbl,
     /// Marlin printers.
     Marlin,
+    /// Bambu Lab printers in LAN mode.
+    Bambu,
 }
 
 /// How the agent reaches a machine.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Connection {
     /// A serial line, usually over USB.
@@ -102,6 +107,42 @@ pub enum Connection {
         #[serde(default = "default_baud_rate")]
         baud_rate: u32,
     },
+    /// A Bambu Lab printer in LAN mode with Developer Mode on.
+    #[serde(rename_all = "camelCase")]
+    BambuLan {
+        /// Its address on the local network.
+        host: String,
+        /// Its serial number.
+        serial: String,
+        /// The LAN access code shown on its screen.
+        access_code: String,
+        /// The fingerprint of its certificate, recorded on first contact.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        certificate_sha256: Option<String>,
+    },
+}
+
+impl std::fmt::Debug for Connection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Connection::Serial { path, baud_rate } => f
+                .debug_struct("Serial")
+                .field("path", path)
+                .field("baud_rate", baud_rate)
+                .finish(),
+            Connection::BambuLan {
+                host,
+                serial,
+                certificate_sha256,
+                ..
+            } => f
+                .debug_struct("BambuLan")
+                .field("host", host)
+                .field("serial", serial)
+                .field("certificate_sha256", certificate_sha256)
+                .finish_non_exhaustive(),
+        }
+    }
 }
 
 fn default_baud_rate() -> u32 {
@@ -134,6 +175,7 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
     for (path, dialect) in found {
         let known = config.machines.iter().any(|m| match &m.connection {
             Connection::Serial { path: p, .. } => p == path,
+            Connection::BambuLan { .. } => false,
         });
         if known {
             continue;
@@ -141,6 +183,7 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
         let prefix = match dialect {
             Dialect::Grbl => "grbl",
             Dialect::Marlin => "marlin",
+            Dialect::Bambu => "bambu",
         };
         let name = (1..)
             .map(|n| format!("{prefix}-{n}"))
@@ -168,5 +211,26 @@ pub fn save(path: &Path, config: &SiteConfig) -> Result<(), String> {
     }
     let mut text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     text.push('\n');
-    std::fs::write(path, text).map_err(fail)
+    // It may hold access codes, so only its owner may read it.
+    let partial = path.with_extension("partial");
+    write_private(&partial, text.as_bytes()).map_err(fail)?;
+    std::fs::rename(&partial, path).map_err(fail)
+}
+
+#[cfg(unix)]
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.write_all(bytes)
+}
+
+#[cfg(not(unix))]
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    std::fs::write(path, bytes)
 }

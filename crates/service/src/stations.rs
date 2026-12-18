@@ -12,7 +12,7 @@ use crate::workshop::Station;
 fn usual_process(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Grbl => "cnc",
-        Dialect::Marlin => "fdm",
+        Dialect::Marlin | Dialect::Bambu => "fdm",
     }
 }
 
@@ -20,6 +20,7 @@ fn firmware(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Grbl => "grbl",
         Dialect::Marlin => "marlin",
+        Dialect::Bambu => "bambu-lan",
     }
 }
 

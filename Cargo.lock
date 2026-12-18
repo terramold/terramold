@@ -927,6 +927,7 @@ dependencies = [
  "terramold-agent",
  "terramold-batch",
  "terramold-driver",
+ "terramold-driver-bambu",
  "terramold-driver-serial",
  "terramold-driver-sim",
  "terramold-model",

@@ -1,11 +1,17 @@
 //! Keeps every configured machine in view: opens it, observes it, and
 //! opens it again when the link is lost.
 
+use std::thread;
+use std::time::{Duration, Instant};
+
 use terramold_driver::Driver;
+use terramold_driver_bambu::network::{LanLink, LanSettings};
+use terramold_driver_bambu::{BambuConfig, BambuDriver};
 use terramold_driver_serial::{GrblLimits, LinkConfig, SerialDriver};
 use terramold_model::MachinePhase;
+use terramold_model::fdm::FdmLimits;
 
-use crate::config::{Connection, Dialect, MachineConfig};
+use crate::config::{Connection, Dialect, MachineConfig, MachineSetup};
 use crate::console::{MachineSummary, Status};
 
 /// Opens a driver for a configured machine.
@@ -14,27 +20,78 @@ pub trait Opener {
     fn open(&self, machine: &MachineConfig) -> Result<Box<dyn Driver>, String>;
 }
 
-/// Opens machines on serial lines.
+/// Opens machines on serial lines and on the local network.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SerialOpener;
 
 impl Opener for SerialOpener {
     fn open(&self, machine: &MachineConfig) -> Result<Box<dyn Driver>, String> {
-        let Connection::Serial { path, baud_rate } = &machine.connection;
-        let port = terramold_driver_serial::open(path, *baud_rate).map_err(|e| e.to_string())?;
-        let dialect = match machine.dialect {
-            Dialect::Grbl => terramold_driver_serial::Dialect::Grbl {
-                limits: machine
-                    .max_spindle_speed
-                    .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
-            },
-            Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits: None },
-        };
-        Ok(Box::new(SerialDriver::new(
-            port,
-            dialect,
-            LinkConfig::default(),
-        )))
+        open_machine(machine, None).map(|(driver, _)| driver)
+    }
+}
+
+/// How long to wait for a network printer's first answer.
+const FIRST_CONTACT: Duration = Duration::from_secs(10);
+
+/// Opens `machine` with the limits its `setup` gives. For a network
+/// printer seen for the first time, also returns the fingerprint of its
+/// certificate, which the site should keep to pin it.
+pub fn open_machine(
+    machine: &MachineConfig,
+    setup: Option<&MachineSetup>,
+) -> Result<(Box<dyn Driver>, Option<String>), String> {
+    let fdm_limits = setup.and_then(|s| {
+        Some(FdmLimits {
+            max_nozzle_temperature: s.max_nozzle_temperature?,
+            max_bed_temperature: s.max_bed_temperature?,
+        })
+    });
+    match &machine.connection {
+        Connection::Serial { path, baud_rate } => {
+            let port =
+                terramold_driver_serial::open(path, *baud_rate).map_err(|e| e.to_string())?;
+            let dialect = match machine.dialect {
+                Dialect::Grbl => terramold_driver_serial::Dialect::Grbl {
+                    limits: machine
+                        .max_spindle_speed
+                        .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
+                },
+                Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
+                Dialect::Bambu => {
+                    return Err("a Bambu Lab printer is reached over the network".into());
+                }
+            };
+            let driver = SerialDriver::new(port, dialect, LinkConfig::default());
+            Ok((Box::new(driver), None))
+        }
+        Connection::BambuLan {
+            host,
+            serial,
+            access_code,
+            certificate_sha256,
+        } => {
+            let link = LanLink::connect(LanSettings {
+                host: host.clone(),
+                serial: serial.clone(),
+                access_code: access_code.clone(),
+                certificate_sha256: certificate_sha256.clone(),
+            })
+            .map_err(|e| e.to_string())?;
+            let waited = Instant::now();
+            while link.fingerprint().is_none() && waited.elapsed() < FIRST_CONTACT {
+                thread::sleep(Duration::from_millis(200));
+            }
+            let pin = match (certificate_sha256, link.fingerprint()) {
+                (None, Some(seen)) => Some(seen),
+                (None, None) => return Err(format!("{host} did not answer")),
+                _ => None,
+            };
+            let config = BambuConfig {
+                fdm_limits,
+                use_ams: setup.is_some_and(|s| s.use_ams),
+            };
+            Ok((Box::new(BambuDriver::new(link, config)), pin))
+        }
     }
 }
 
@@ -125,5 +182,6 @@ fn firmware(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Grbl => "grbl",
         Dialect::Marlin => "marlin",
+        Dialect::Bambu => "bambu",
     }
 }

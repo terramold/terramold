@@ -102,3 +102,41 @@ fn a_saved_site_reads_back_the_same() {
     assert_eq!(load(&path).unwrap(), config);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_bambu_printer_is_reached_on_the_local_network() {
+    let config: SiteConfig = serde_json::from_str(
+        r#"{ "machines": [ { "name": "p1s", "dialect": "bambu",
+             "connection": { "bambuLan": { "host": "192.168.0.40",
+                 "serial": "01P00A000000000", "accessCode": "12345678" } } } ] }"#,
+    )
+    .unwrap();
+    let p1s = &config.machines[0];
+    assert_eq!(p1s.dialect, Dialect::Bambu);
+    assert_eq!(
+        p1s.connection,
+        Connection::BambuLan {
+            host: "192.168.0.40".into(),
+            serial: "01P00A000000000".into(),
+            access_code: "12345678".into(),
+            certificate_sha256: None,
+        }
+    );
+    assert!(
+        !format!("{p1s:?}").contains("12345678"),
+        "the access code never shows in logs"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn the_saved_file_is_readable_only_by_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::temp_dir().join(format!(
+        "terramold-private-{}/site.json",
+        std::process::id()
+    ));
+    terramold_service::config::save(&path, &SiteConfig::default()).unwrap();
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
