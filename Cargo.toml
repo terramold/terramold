@@ -10,6 +10,7 @@ members = [
     "crates/driver-prusalink",
     "crates/driver-serial",
     "crates/prepare",
+    "crates/batch",
     "crates/agent",
     "crates/mcp",
 ]
@@ -29,6 +30,7 @@ terramold-driver-sim = { path = "crates/driver-sim" }
 terramold-agent = { path = "crates/agent" }
 terramold-driver-http = { path = "crates/driver-http" }
 terramold-prepare = { path = "crates/prepare" }
+terramold-batch = { path = "crates/batch" }
 hex = "0.4.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
