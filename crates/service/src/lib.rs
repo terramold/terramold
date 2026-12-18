@@ -12,3 +12,4 @@ pub mod install;
 pub mod pair;
 pub mod run;
 pub mod work;
+pub mod workshop;

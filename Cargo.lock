@@ -546,6 +546,7 @@ dependencies = [
  "terramold-batch",
  "terramold-driver",
  "terramold-driver-serial",
+ "terramold-driver-sim",
  "terramold-model",
  "terramold-prepare",
  "thiserror",
