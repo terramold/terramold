@@ -1,0 +1,29 @@
+[package]
+name = "terramold-driver-sdcp"
+description = "Terramold driver for resin printers that speak SDCP, such as Elegoo's"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+md-5 = { version = "0.11.0", optional = true }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"], optional = true }
+ureq = { version = "3.5.2", default-features = false, optional = true }
+
+[dev-dependencies]
+terramold-agent.workspace = true
+
+[features]
+network = ["dep:md-5", "dep:tungstenite", "dep:ureq"]
+
+[lints]
+workspace = true
