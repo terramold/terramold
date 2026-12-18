@@ -140,3 +140,19 @@ fn the_saved_file_is_readable_only_by_its_owner() {
     let mode = std::fs::metadata(&path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+#[test]
+fn a_controller_on_the_network_is_reached_by_address() {
+    let config: SiteConfig = serde_json::from_str(
+        r#"{ "machines": [ { "name": "laser", "dialect": "grbl",
+             "connection": { "tcp": { "host": "fluidnc.local" } } } ] }"#,
+    )
+    .unwrap();
+    assert_eq!(
+        config.machines[0].connection,
+        Connection::Tcp {
+            host: "fluidnc.local".into(),
+            port: 23
+        }
+    );
+}

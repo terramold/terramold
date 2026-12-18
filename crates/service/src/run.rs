@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use terramold_driver::Driver;
 use terramold_driver_bambu::network::{LanLink, LanSettings};
 use terramold_driver_bambu::{BambuConfig, BambuDriver};
-use terramold_driver_serial::{GrblLimits, LinkConfig, SerialDriver};
+use terramold_driver_serial::{GrblLimits, LinkConfig, Port, SerialDriver};
 use terramold_model::MachinePhase;
 use terramold_model::fdm::FdmLimits;
 
@@ -30,6 +30,28 @@ impl Opener for SerialOpener {
     }
 }
 
+/// A GRBL or Marlin driver over a line-based port.
+fn line_driver<P: Port>(
+    port: P,
+    machine: &MachineConfig,
+    fdm_limits: Option<FdmLimits>,
+) -> Result<Box<dyn Driver>, String> {
+    let dialect = match machine.dialect {
+        Dialect::Grbl => terramold_driver_serial::Dialect::Grbl {
+            limits: machine
+                .max_spindle_speed
+                .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
+        },
+        Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
+        Dialect::Bambu => return Err("a Bambu Lab printer is reached with bambuLan".into()),
+    };
+    Ok(Box::new(SerialDriver::new(
+        port,
+        dialect,
+        LinkConfig::default(),
+    )))
+}
+
 /// How long to wait for a network printer's first answer.
 const FIRST_CONTACT: Duration = Duration::from_secs(10);
 
@@ -50,19 +72,11 @@ pub fn open_machine(
         Connection::Serial { path, baud_rate } => {
             let port =
                 terramold_driver_serial::open(path, *baud_rate).map_err(|e| e.to_string())?;
-            let dialect = match machine.dialect {
-                Dialect::Grbl => terramold_driver_serial::Dialect::Grbl {
-                    limits: machine
-                        .max_spindle_speed
-                        .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
-                },
-                Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
-                Dialect::Bambu => {
-                    return Err("a Bambu Lab printer is reached over the network".into());
-                }
-            };
-            let driver = SerialDriver::new(port, dialect, LinkConfig::default());
-            Ok((Box::new(driver), None))
+            Ok((line_driver(port, machine, fdm_limits)?, None))
+        }
+        Connection::Tcp { host, port } => {
+            let port = terramold_driver_serial::connect(host, *port).map_err(|e| e.to_string())?;
+            Ok((line_driver(port, machine, fdm_limits)?, None))
         }
         Connection::BambuLan {
             host,

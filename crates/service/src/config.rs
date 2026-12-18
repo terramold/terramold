@@ -107,6 +107,15 @@ pub enum Connection {
         #[serde(default = "default_baud_rate")]
         baud_rate: u32,
     },
+    /// A controller that serves its serial lines over TCP, such as FluidNC,
+    /// grblHAL over Ethernet or an ESP3D bridge.
+    Tcp {
+        /// Its address on the local network.
+        host: String,
+        /// Its port; FluidNC uses 23.
+        #[serde(default = "default_tcp_port")]
+        port: u16,
+    },
     /// A Bambu Lab printer in LAN mode with Developer Mode on.
     #[serde(rename_all = "camelCase")]
     BambuLan {
@@ -130,6 +139,11 @@ impl std::fmt::Debug for Connection {
                 .field("path", path)
                 .field("baud_rate", baud_rate)
                 .finish(),
+            Connection::Tcp { host, port } => f
+                .debug_struct("Tcp")
+                .field("host", host)
+                .field("port", port)
+                .finish(),
             Connection::BambuLan {
                 host,
                 serial,
@@ -143,6 +157,10 @@ impl std::fmt::Debug for Connection {
                 .finish_non_exhaustive(),
         }
     }
+}
+
+fn default_tcp_port() -> u16 {
+    23
 }
 
 fn default_baud_rate() -> u32 {
@@ -175,7 +193,7 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
     for (path, dialect) in found {
         let known = config.machines.iter().any(|m| match &m.connection {
             Connection::Serial { path: p, .. } => p == path,
-            Connection::BambuLan { .. } => false,
+            Connection::Tcp { .. } | Connection::BambuLan { .. } => false,
         });
         if known {
             continue;
