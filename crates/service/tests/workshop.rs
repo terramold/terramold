@@ -390,3 +390,25 @@ fn station_with_label(name: &str) -> Station<SimulatedMachine> {
     s.candidate = s.candidate.with_label("terramold.com/family", "sim");
     s
 }
+
+#[test]
+fn the_ledger_survives_on_disk() {
+    use terramold_service::workshop::{load_ledger, save_ledger};
+    let path = std::env::temp_dir().join(format!(
+        "terramold-ledger-{}/state.json",
+        std::process::id()
+    ));
+    assert!(
+        load_ledger(&path).unwrap().batches.is_empty(),
+        "no file means nothing placed"
+    );
+
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    save_ledger(&path, h.workshop.ledger()).unwrap();
+
+    let back = load_ledger(&path).unwrap();
+    assert_eq!(back.sent.len(), 1);
+    assert!(back.batches.contains_key("tm-0123456789ab"));
+}

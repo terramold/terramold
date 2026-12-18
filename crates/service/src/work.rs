@@ -16,6 +16,47 @@ pub trait Files {
     fn fetch(&self, input: &Input) -> Result<Vec<u8>, String>;
 }
 
+/// Fetches files from the web. Only `https` addresses are fetched, and no
+/// file larger than [`HttpFiles::MAX_BYTES`].
+#[derive(Debug)]
+pub struct HttpFiles {
+    agent: ureq::Agent,
+}
+
+impl HttpFiles {
+    /// The largest file fetched, in bytes.
+    pub const MAX_BYTES: u64 = 512 * 1024 * 1024;
+}
+
+impl Default for HttpFiles {
+    fn default() -> Self {
+        let agent = ureq::Agent::config_builder()
+            .timeout_global(Some(std::time::Duration::from_secs(600)))
+            .build()
+            .into();
+        Self { agent }
+    }
+}
+
+impl Files for HttpFiles {
+    fn fetch(&self, input: &Input) -> Result<Vec<u8>, String> {
+        if !input.uri.starts_with("https://") {
+            return Err(format!("only https files are fetched, not {}", input.uri));
+        }
+        let mut response = self
+            .agent
+            .get(&input.uri)
+            .call()
+            .map_err(|e| e.to_string())?;
+        response
+            .body_mut()
+            .with_config()
+            .limit(Self::MAX_BYTES)
+            .read_to_vec()
+            .map_err(|e| e.to_string())
+    }
+}
+
 /// Why a planned Job cannot run.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WorkError {

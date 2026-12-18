@@ -187,3 +187,18 @@ fn settings_reach_the_preparer() {
     .unwrap_err();
     assert!(matches!(error, WorkError::InvalidVersion(_)), "{error:?}");
 }
+
+#[test]
+fn files_are_fetched_only_over_https() {
+    use terramold_service::work::HttpFiles;
+    let files = HttpFiles::default();
+    let plain = Input::new(
+        "a",
+        "http://files.example/a.gcode",
+        "sha256:aa",
+        "text/x-gcode",
+    );
+    let local = Input::new("a", "file:///etc/passwd", "sha256:aa", "text/x-gcode");
+    assert!(files.fetch(&plain).unwrap_err().contains("https"));
+    assert!(files.fetch(&local).unwrap_err().contains("https"));
+}

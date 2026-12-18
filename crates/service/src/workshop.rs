@@ -112,6 +112,28 @@ pub struct Ledger {
     pub finished: BTreeMap<String, u64>,
 }
 
+/// Reads the ledger saved at `path`; no file means nothing was placed yet.
+pub fn load_ledger(path: &Path) -> Result<Ledger, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Ledger::default()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Saves the ledger at `path`, replacing the old file only once the new
+/// one is complete.
+pub fn save_ledger(path: &Path, ledger: &Ledger) -> Result<(), String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(fail)?;
+    }
+    let text = serde_json::to_string_pretty(ledger).map_err(|e| e.to_string())?;
+    let partial = path.with_extension("partial");
+    std::fs::write(&partial, text).map_err(fail)?;
+    std::fs::rename(&partial, path).map_err(fail)
+}
+
 /// What a cycle uses to prepare Jobs.
 pub struct Context<'a> {
     /// Fetches recipe and prepared files.

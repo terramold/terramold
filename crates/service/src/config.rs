@@ -1,10 +1,12 @@
 //! The site configuration: which machines the agent serves and how to
 //! reach them.
 
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// The configuration of one site.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -16,6 +18,35 @@ pub struct SiteConfig {
     /// The local console.
     #[serde(default)]
     pub console: ConsoleConfig,
+    /// What each machine is, by machine name, for planning work on it.
+    #[serde(default)]
+    pub setup: BTreeMap<String, MachineSetup>,
+}
+
+/// What a machine is and what it may do, beyond how to reach it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MachineSetup {
+    /// The process it offers, such as `fdm`, `cnc` or `laser`. Without it,
+    /// the firmware's usual process.
+    pub process: Option<String>,
+    /// Labels Batches and prepared files may select it by.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// Its own values for machine-bound settings, such as `nozzleDiameter`.
+    #[serde(default)]
+    pub settings: Map<String, Value>,
+    /// Whether it may run with nobody there. Off unless set.
+    #[serde(default)]
+    pub unattended: bool,
+    /// The work area in millimetres: X, Y and Z.
+    pub size_mm: Option<[f64; 3]>,
+    /// Highest feed rate, in millimetres per minute.
+    pub max_feed_rate: Option<f64>,
+    /// Highest nozzle temperature, for printers.
+    pub max_nozzle_temperature: Option<f64>,
+    /// Highest bed temperature, for printers.
+    pub max_bed_temperature: Option<f64>,
 }
 
 /// The local console.

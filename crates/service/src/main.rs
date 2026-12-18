@@ -4,18 +4,23 @@
 //! tray app run them; they exist so that every step can also be done and
 //! checked by hand.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
-use terramold_service::config::{self, Dialect};
-use terramold_service::console::{Console, Status};
+use terramold_prepare::{CommandPreparer, GcodePreparer, Registry, catalog};
+use terramold_service::cloud::{Cloud, HttpJson};
+use terramold_service::config::{self, Dialect, SiteConfig};
+use terramold_service::console::{Console, MachineSummary, Status};
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
-use terramold_service::run::{Monitor, SerialOpener};
+use terramold_service::run::{Monitor, Opener, SerialOpener};
+use terramold_service::stations;
+use terramold_service::work::HttpFiles;
+use terramold_service::workshop::{Context, Workshop, load_ledger, save_ledger};
 
 const USAGE: &str = "\
 Usage: terramold <command>
@@ -97,6 +102,18 @@ fn serve(args: &[String]) -> Result<(), String> {
         path.display()
     );
     println!("Console: http://{}", console.address());
+    let credential_file = path.with_file_name("credential.json");
+    if let Some(credential) = pair::load(&credential_file)? {
+        return serve_paired(
+            &path,
+            &site,
+            credential,
+            &credential_file,
+            &api(args),
+            &status,
+        );
+    }
+    println!("Not paired: watching only. Run `terramold pair` to take work from terramold.com.");
     let mut monitor = Monitor::new(site.machines, SerialOpener, 5);
     loop {
         let now = monitor.tick();
@@ -104,6 +121,98 @@ fn serve(args: &[String]) -> Result<(), String> {
             *shared = now;
         }
         thread::sleep(Duration::from_secs(2));
+    }
+}
+
+fn capitalized(word: &str) -> String {
+    let mut chars = word.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+/// The preparers this computer has: the built-in G-code one and every
+/// catalogued tool that is installed.
+fn registry() -> Registry {
+    let mut registry = Registry::default();
+    registry.add(Box::new(GcodePreparer));
+    for spec in catalog::built_in() {
+        if let Ok(preparer) = CommandPreparer::new(spec) {
+            registry.add(Box::new(preparer));
+        }
+    }
+    registry
+}
+
+/// Takes work from terramold.com and runs it on this computer's machines.
+fn serve_paired(
+    config_file: &Path,
+    site: &SiteConfig,
+    credential: pair::Credential,
+    credential_file: &Path,
+    api: &str,
+    status: &Mutex<Status>,
+) -> Result<(), String> {
+    let mut stations = Vec::new();
+    let mut missing = Vec::new();
+    for machine in &site.machines {
+        match SerialOpener.open(machine) {
+            Ok(driver) => stations.push(stations::station(machine, site, driver)),
+            Err(reason) => missing.push(MachineSummary {
+                name: machine.name.clone(),
+                firmware: format!("{:?}", machine.dialect).to_lowercase(),
+                connected: false,
+                phase: "Offline".into(),
+                message: Some(format!("Cannot open the machine: {reason}")),
+            }),
+        }
+    }
+    let state_file = config_file.with_file_name("state.json");
+    let work_dir = config_file.with_file_name("work");
+    let mut workshop = Workshop::restore(stations, load_ledger(&state_file)?);
+    let (http, form, files, registry) = (
+        HttpJson::default(),
+        HttpForm::default(),
+        HttpFiles::default(),
+        registry(),
+    );
+    let mut cloud = Cloud::new(&http, &form, api, credential, credential_file.to_path_buf());
+    let context = Context {
+        files: &files,
+        registry: &registry,
+        work_dir: &work_dir,
+    };
+    println!("Paired: taking work from {api}");
+    let started = Instant::now();
+    loop {
+        let wall = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let result = workshop.cycle(&mut cloud, &context, started.elapsed().as_secs_f64(), wall);
+        if let Err(e) = &result {
+            eprintln!("{e}");
+        }
+        if let Err(e) = save_ledger(&state_file, workshop.ledger()) {
+            eprintln!("{e}");
+        }
+        let report = workshop.report();
+        let mut machines: Vec<MachineSummary> = report
+            .machines
+            .iter()
+            .map(|m| MachineSummary {
+                name: m.name.clone(),
+                firmware: m.driver.clone(),
+                connected: m.state != "offline",
+                phase: capitalized(&m.state),
+                message: result.as_ref().err().cloned(),
+            })
+            .collect();
+        machines.extend(missing.iter().cloned());
+        if let Ok(mut shared) = status.lock() {
+            *shared = Status { machines };
+        }
+        thread::sleep(Duration::from_secs(5));
     }
 }
 
