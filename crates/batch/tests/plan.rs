@@ -260,3 +260,19 @@ fn a_planned_job_becomes_a_pending_job_of_the_right_process() {
     assert_eq!(job.process, "fdm");
     assert_eq!(job.input.media_type, "model/3mf");
 }
+
+#[test]
+fn a_withdrawn_job_gives_its_copies_back_without_failing_them() {
+    let mut b = batch(vec![BatchItem::new("bracket", 4)]);
+    let jobs = plan(&mut b, &[bracket()], &[printer("a", 0.4)]);
+    assert_eq!(jobs.len(), 2);
+
+    b.withdraw(&jobs[1].name);
+    assert_eq!(b.status.items[0].running, 2);
+    assert_eq!(b.status.items[0].failed, 0);
+
+    let again = plan(&mut b, &[bracket()], &[printer("a", 0.4)]);
+    let names: Vec<&str> = again.iter().map(|j| j.name.as_str()).collect();
+    assert_eq!(names, ["brackets-3"], "names are never reused");
+    assert_eq!(b.status.items[0].running, 4);
+}

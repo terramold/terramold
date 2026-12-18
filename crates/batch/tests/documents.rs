@@ -130,3 +130,37 @@ fn a_finished_status_says_when() {
     let doc = status_document(&batch.status, Some(1_766_088_000));
     assert_eq!(doc["completionTime"], "2025-12-18T20:00:00Z");
 }
+
+#[test]
+fn a_withdrawn_job_is_not_listed() {
+    use terramold_batch::{BatchItem, Candidate, Part, Recipe, plan};
+    use terramold_model::Input;
+    let recipe = Recipe {
+        name: "plain".to_owned(),
+        process: "fdm".to_owned(),
+        file: Input::new(
+            "plain",
+            "https://files.example.com/a.3mf",
+            "sha256:aa",
+            "model/3mf",
+        ),
+        preparer: "orcaslicer".to_owned(),
+        version: None,
+        material_preset: None,
+        copies_per_run: 1,
+        run_seconds: None,
+        intent: serde_json::Map::new(),
+        machine_bound: Vec::new(),
+        prepared: Vec::new(),
+    };
+    let part = Part {
+        name: "knob".to_owned(),
+        recipes: vec![recipe],
+    };
+    let mut b = terramold_batch::Batch::new("knobs", vec![BatchItem::new("knob", 2)]);
+    let jobs = plan(&mut b, &[part], &[Candidate::new("a", &["fdm"])]);
+    b.withdraw(&jobs[0].name);
+
+    let doc = status_document(&b.status, None);
+    assert_eq!(doc["jobs"], json!([{ "name": "knobs-2" }]));
+}

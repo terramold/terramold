@@ -7,7 +7,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use terramold_model::{Control, Input};
 
-use crate::{Batch, BatchItem, BatchPhase, BatchStatus, OnFailure, Part, Prepared, Recipe};
+use crate::{
+    Batch, BatchItem, BatchPhase, BatchStatus, JobState, OnFailure, Part, Prepared, Recipe,
+};
 
 const API_VERSION: &str = "terramold.com/v1alpha1";
 
@@ -221,6 +223,7 @@ pub fn status_document(status: &BatchStatus, completion_time: Option<u64>) -> Va
     let jobs: Vec<Value> = status
         .jobs
         .iter()
+        .filter(|j| j.state != JobState::Withdrawn)
         .map(|j| json!({ "name": j.name }))
         .collect();
     let mut doc = json!({

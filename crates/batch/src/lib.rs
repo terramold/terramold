@@ -145,6 +145,9 @@ pub enum JobState {
     Made,
     /// The Job failed.
     Failed,
+    /// The Job was never sent to its machine and its copies went back to
+    /// the Batch.
+    Withdrawn,
 }
 
 /// A Job that a Batch created.
@@ -261,6 +264,25 @@ impl Batch {
             } else {
                 item.failed += copies;
             }
+        }
+    }
+
+    /// Takes back a Job that was planned but never sent to its machine, such
+    /// as when the Batch is cancelled. Its copies are neither made nor
+    /// failed; its name is not reused.
+    pub fn withdraw(&mut self, job: &str) {
+        let Some(entry) = self
+            .status
+            .jobs
+            .iter_mut()
+            .find(|j| j.name == job && j.state == JobState::Running)
+        else {
+            return;
+        };
+        entry.state = JobState::Withdrawn;
+        let (part, copies) = (entry.part.clone(), entry.copies);
+        if let Some(item) = self.status.items.iter_mut().find(|i| i.part == part) {
+            item.running = item.running.saturating_sub(copies);
         }
     }
 
