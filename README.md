@@ -41,8 +41,13 @@ The protocol itself is defined in
   instead of a slicer of our own: G-code you bring is analyzed and checked
   against the machine's limits, and any slicer or CAM tool with a command line
   can be added with a JSON file. The catalog covers svg2gcode, OrcaSlicer,
-  PrusaSlicer, SuperSlicer, CuraEngine, Kiri:Moto and UVtools
+  PrusaSlicer, SuperSlicer, CuraEngine, Kiri:Moto, UVtools and OpenResin
   ([ADR 0008](docs/adr/0008-preparers-as-command-line-tools.md)).
+- Batches that spread copies of Parts over a site's machines: each run of a
+  recipe goes to the capable machine that is free soonest, the author's intent
+  is kept and machine-bound settings, such as the nozzle, take the machine's
+  own values. A tool that is not installed can be downloaded from its official
+  release when the site allows it, and is checked against a trusted digest.
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
@@ -59,6 +64,7 @@ The protocol itself is defined in
 | [`terramold-driver-prusalink`](crates/driver-prusalink) | Prusa printers through PrusaLink                     |
 | [`terramold-driver-serial`](crates/driver-serial)       | Marlin printers and GRBL machines on a serial line   |
 | [`terramold-prepare`](crates/prepare)                   | Preparers: G-code checks and slicer and CAM tools    |
+| [`terramold-batch`](crates/batch)                       | Batches split into Jobs over a site's machines       |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
