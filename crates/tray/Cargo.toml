@@ -1,0 +1,25 @@
+[package]
+name = "terramold-tray"
+description = "The Terramold menu bar app: shows the agent's machines and pairs the computer without a terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "terramold-tray"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3.5.2", default-features = false }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tao = "0.37.3"
+tray-icon = "0.24.2"
+
+[lints]
+workspace = true
