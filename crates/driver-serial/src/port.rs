@@ -34,6 +34,23 @@ pub fn open(path: &str, baud_rate: u32) -> io::Result<StreamPort<Box<dyn serialp
     Ok(StreamPort::new(port))
 }
 
+/// How long to wait for a controller on the network to accept.
+const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Connects to a controller that serves its serial lines over TCP, such as
+/// FluidNC (port 23), grblHAL over Ethernet or an ESP3D bridge.
+pub fn connect(host: &str, port: u16) -> io::Result<StreamPort<std::net::TcpStream>> {
+    use std::net::ToSocketAddrs;
+    let address = (host, port)
+        .to_socket_addrs()?
+        .next()
+        .ok_or_else(|| io::Error::new(ErrorKind::NotFound, format!("{host} has no address")))?;
+    let stream = std::net::TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
+    stream.set_read_timeout(Some(READ_TIMEOUT))?;
+    stream.set_nodelay(true)?;
+    Ok(StreamPort::new(stream))
+}
+
 impl<S> StreamPort<S> {
     /// Wraps a byte stream.
     pub fn new(stream: S) -> Self {
