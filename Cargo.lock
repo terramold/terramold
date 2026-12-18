@@ -405,6 +405,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-prepare"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "terramold-model",
+ "thiserror",
+]
+
+[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
