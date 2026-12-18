@@ -86,3 +86,11 @@ fn a_grbl_machine_keeps_its_spindle_limit() {
     assert_eq!(s.profile.max_spindle_speed, Some(1000.0));
     assert!(matches!(cnc.connection, Connection::Serial { .. }));
 }
+
+#[test]
+fn a_resin_printer_offers_the_specification_s_resin_profile() {
+    let config: SiteConfig =
+        serde_json::from_value(json!({ "setup": { "halot": { "process": "resin" } } })).unwrap();
+    let resin = station(&machine("halot", Dialect::Marlin), &config, sim());
+    assert_eq!(resin.candidate.processes, ["terramold.com/resin"]);
+}

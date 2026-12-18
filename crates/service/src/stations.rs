@@ -32,6 +32,12 @@ pub fn station<D: Driver>(machine: &MachineConfig, config: &SiteConfig, driver: 
         .process
         .clone()
         .unwrap_or_else(|| usual_process(machine.dialect).to_owned());
+    // Resin is not a profile of the specification yet, so it is qualified.
+    let process = if process == "resin" {
+        "terramold.com/resin".to_owned()
+    } else {
+        process
+    };
 
     let mut model = Machine::new(&machine.name);
     model.unattended = setup.unattended;

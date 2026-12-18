@@ -460,7 +460,12 @@ impl<D: Driver> Workshop<D> {
             .map(|s| MachineReport {
                 key: s.name().to_owned(),
                 name: s.name().to_owned(),
-                process: s.candidate.processes.first().cloned().unwrap_or_default(),
+                process: s
+                    .candidate
+                    .processes
+                    .first()
+                    .map(|p| p.trim_start_matches("terramold.com/").to_owned())
+                    .unwrap_or_default(),
                 driver: s.driver.clone(),
                 model: None,
                 volume_mm: None,
