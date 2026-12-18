@@ -37,6 +37,12 @@ The protocol itself is defined in
 - Drivers for Marlin printers and GRBL machines on a serial line, which send
   one line at a time and stop the machine when the line is lost
   ([ADR 0007](docs/adr/0007-streaming-to-serial-firmwares.md)).
+- Preparers that turn designs into machine inputs with existing open tools
+  instead of a slicer of our own: G-code you bring is analyzed and checked
+  against the machine's limits, and any slicer or CAM tool with a command line
+  can be added with a JSON file. The catalog covers svg2gcode, OrcaSlicer,
+  PrusaSlicer, SuperSlicer, CuraEngine, Kiri:Moto and UVtools
+  ([ADR 0008](docs/adr/0008-preparers-as-command-line-tools.md)).
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
@@ -52,6 +58,7 @@ The protocol itself is defined in
 | [`terramold-driver-octoprint`](crates/driver-octoprint) | Printers behind an OctoPrint host                    |
 | [`terramold-driver-prusalink`](crates/driver-prusalink) | Prusa printers through PrusaLink                     |
 | [`terramold-driver-serial`](crates/driver-serial)       | Marlin printers and GRBL machines on a serial line   |
+| [`terramold-prepare`](crates/prepare)                   | Preparers: G-code checks and slicer and CAM tools    |
 | [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
 | [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
 
