@@ -164,3 +164,53 @@ fn a_withdrawn_job_is_not_listed() {
     let doc = status_document(&b.status, None);
     assert_eq!(doc["jobs"], json!([{ "name": "knobs-2" }]));
 }
+
+/// What terramold.com sends for "make 3 in PETG" from a project file.
+#[test]
+fn the_site_s_part_and_batch_are_read() {
+    let part = json!({
+        "apiVersion": "terramold.com/v1alpha1",
+        "kind": "Part",
+        "metadata": { "name": "tm-0123456789ab" },
+        "spec": {
+            "designs": [{
+                "name": "model",
+                "uri": "https://files.terramold.com/a/b/bracket.stl",
+                "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                "mediaType": "model/stl",
+                "sizeBytes": 2048
+            }],
+            "recipes": [{
+                "name": "fdm-petg",
+                "process": "fdm",
+                "file": {
+                    "uri": "https://files.terramold.com/a/b/bracket.stl",
+                    "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                    "mediaType": "model/stl",
+                    "sizeBytes": 2048
+                },
+                "preparer": "orcaslicer",
+                "materialPreset": "petg"
+            }]
+        }
+    });
+    let batch = json!({
+        "apiVersion": "terramold.com/v1alpha1",
+        "kind": "Batch",
+        "metadata": {
+            "name": "tm-0123456789ab",
+            "annotations": { "terramold.com/title": "bracket.stl", "terramold.com/material": "petg" }
+        },
+        "spec": {
+            "items": [{ "partRef": { "name": "tm-0123456789ab" }, "quantity": 3, "recipes": ["fdm-petg"] }],
+            "onFailure": "Replace",
+            "control": "Run"
+        }
+    });
+    let part = part_from_document(&part).unwrap();
+    assert_eq!(part.recipes[0].material_preset.as_deref(), Some("petg"));
+    assert_eq!(part.recipes[0].copies_per_run, 1);
+    let batch = batch_from_document(&batch).unwrap();
+    assert_eq!(batch.items[0].quantity, 3);
+    assert_eq!(batch.items[0].recipes, ["fdm-petg"]);
+}

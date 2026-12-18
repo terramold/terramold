@@ -211,3 +211,47 @@ fn a_batch_status_goes_to_its_batch() {
         "https://api.terramold.com/v1/terramold/site/batches/tm-0123456789ab"
     );
 }
+
+#[test]
+fn a_batch_that_already_ended_on_the_site_takes_no_more_status() {
+    let api = Api::default().answer(409, r#"{"error":"batch_ended"}"#);
+    let mut cloud = Cloud::new(
+        &api,
+        &Tokens,
+        "https://api.terramold.com",
+        credential(),
+        path("ended"),
+    );
+    let status = json!({ "phase": "Cancelled", "items": [], "jobs": [] });
+    assert!(
+        cloud.update_batch("tm-0123456789ab", &status).is_ok(),
+        "the site keeps its final state, so the agent stops sending"
+    );
+}
+
+#[test]
+fn progress_and_sizes_go_as_whole_numbers() {
+    use terramold_service::cloud::{JobReport, Volume};
+    let machine = MachineReport {
+        key: "p1s".into(),
+        name: "p1s".into(),
+        process: "fdm".into(),
+        driver: "bambu-lan".into(),
+        model: None,
+        volume_mm: Some(Volume {
+            x: 256.0,
+            y: 256.0,
+            z: 255.6,
+        }),
+        state: "busy".into(),
+        materials: Vec::new(),
+        job: Some(JobReport {
+            title: "bracket".into(),
+            progress: 30.000_000_000_000_004,
+            ends_at: None,
+        }),
+    };
+    let sent = serde_json::to_value(&machine).unwrap();
+    assert_eq!(sent["job"]["progress"], json!(30));
+    assert_eq!(sent["volume_mm"], json!({ "x": 256, "y": 256, "z": 256 }));
+}

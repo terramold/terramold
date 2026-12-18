@@ -110,11 +110,22 @@ pub struct MachineReport {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Volume {
     /// Width.
+    #[serde(serialize_with = "whole")]
     pub x: f64,
     /// Depth.
+    #[serde(serialize_with = "whole")]
     pub y: f64,
     /// Height.
+    #[serde(serialize_with = "whole")]
     pub z: f64,
+}
+
+/// Sends a number rounded to a whole one, as the site reads it.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn whole<S: serde::Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    #[allow(clippy::cast_possible_truncation)]
+    let rounded = value.round().clamp(i64::MIN as f64, i64::MAX as f64) as i64;
+    serializer.serialize_i64(rounded)
 }
 
 /// A loaded material.
@@ -133,6 +144,7 @@ pub struct JobReport {
     /// What people call it.
     pub title: String,
     /// From 0 to 100.
+    #[serde(serialize_with = "whole")]
     pub progress: f64,
     /// When it should end, RFC 3339.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -185,6 +197,9 @@ struct WorkDoc {
     #[serde(default)]
     done_tasks: Vec<String>,
 }
+
+/// The start of the error for a Batch that already ended on the site.
+const ENDED: &str = "Terramold answered 409";
 
 /// A paired site's connection to terramold.com.
 pub struct Cloud<'a> {
@@ -276,8 +291,13 @@ impl<'a> Cloud<'a> {
     }
 
     /// Says how a Batch goes, with a status in the specification's shape.
+    /// A Batch that already ended on the site keeps its final state there,
+    /// so its `409` answer counts as taken.
     pub fn update_batch(&mut self, name: &str, status: &Value) -> Result<(), String> {
         let path = format!("/v1/terramold/site/batches/{name}");
-        self.call("POST", &path, Some(status)).map(drop)
+        match self.call("POST", &path, Some(status)) {
+            Err(e) if e.starts_with(ENDED) => Ok(()),
+            other => other.map(drop),
+        }
     }
 }
