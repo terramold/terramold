@@ -1,6 +1,6 @@
 # ADR 0009: Install and pair the agent without a terminal
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 
 ## Context
