@@ -362,7 +362,7 @@ fn read_version(program: &Path, args: &[String]) -> Option<Version> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let child = command.spawn().ok()?;
+    let child = spawn(&mut command).ok()?;
     let out = child.wait_with_output().ok()?;
     let text = format!(
         "{}\n{}",
@@ -372,12 +372,28 @@ fn read_version(program: &Path, args: &[String]) -> Option<Version> {
     Version::find_in(&text)
 }
 
+/// Starts `command`. A tool that was just written may still be open for
+/// writing in a process another thread is forking; Linux then refuses to
+/// run it for a moment, so a few short retries ride that out.
+fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
+    let mut tries = 0;
+    loop {
+        match command.spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            other => return other,
+        }
+    }
+}
+
 /// Runs `command`, killing it after `timeout`. `None` means it timed out.
 fn run_with_timeout(
     command: &mut Command,
     timeout: Duration,
 ) -> Result<Option<std::process::ExitStatus>, Failure> {
-    let mut child = command.spawn().map_err(|e| {
+    let mut child = spawn(command).map_err(|e| {
         Failure::new(
             FailureReason::ToolFailed,
             format!("The tool could not start: {e}."),
