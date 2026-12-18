@@ -17,6 +17,8 @@ terramold-agent.workspace = true
 terramold-driver.workspace = true
 terramold-driver-serial = { path = "../driver-serial" }
 terramold-model.workspace = true
+terramold-batch.workspace = true
+terramold-prepare.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
