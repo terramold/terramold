@@ -14,6 +14,7 @@ use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
 use terramold_service::config::{self, Dialect};
 use terramold_service::console::{Console, Status};
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
+use terramold_service::pair::{self, DEFAULT_API, HttpForm};
 use terramold_service::run::{Monitor, SerialOpener};
 
 const USAGE: &str = "\
@@ -24,11 +25,15 @@ Commands:
   discover [--save]   Look for machines on serial ports; --save adds them to the site
   install-service     Start the agent at login and keep it running
   uninstall-service   Stop starting the agent at login
+  pair [--name <n>]   Pair this computer with your Terramold account by a code
+  unpair              Forget the pairing on this computer
   config-path         Print where the site configuration lives
 
 Options:
   --config <path>     Use another site configuration file
-  --baud <rate>       Baud rate for discover (default 115200)";
+  --baud <rate>       Baud rate for discover (default 115200)
+  --api <url>         Terramold API (default https://api.terramold.com,
+                      or TERRAMOLD_API_URL)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -37,6 +42,8 @@ fn main() -> ExitCode {
         Some("discover") => discover(&args),
         Some("install-service") => install_service(),
         Some("uninstall-service") => uninstall_service(),
+        Some("pair") => pair(&args),
+        Some("unpair") => unpair(&args),
         Some("config-path") => config_path(&args).map(|p| println!("{}", p.display())),
         Some("--version" | "-V") => {
             println!("terramold {}", env!("CARGO_PKG_VERSION"));
@@ -207,6 +214,69 @@ fn uninstall_service() -> Result<(), String> {
         Ok(()) => println!("Terramold no longer starts at login."),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => println!("It was not installed."),
         Err(e) => return Err(format!("{}: {e}", file.display())),
+    }
+    Ok(())
+}
+
+fn credential_path(args: &[String]) -> Result<PathBuf, String> {
+    let config = config_path(args)?;
+    Ok(config.with_file_name("credential.json"))
+}
+
+fn api(args: &[String]) -> String {
+    option(args, "--api")
+        .map(str::to_string)
+        .or_else(|| std::env::var("TERRAMOLD_API_URL").ok())
+        .unwrap_or_else(|| DEFAULT_API.to_string())
+}
+
+/// The name people know this computer by.
+fn computer_name() -> String {
+    let asked = if cfg!(target_os = "macos") {
+        Command::new("scutil")
+            .args(["--get", "ComputerName"])
+            .output()
+    } else {
+        Command::new("hostname").output()
+    };
+    asked
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "Terramold agent".into())
+}
+
+fn pair(args: &[String]) -> Result<(), String> {
+    let path = credential_path(args)?;
+    if pair::load(&path)?.is_some() {
+        println!("This computer is already paired. Run `terramold unpair` first to pair it again.");
+        return Ok(());
+    }
+    let api = api(args);
+    let name = option(args, "--name").map_or_else(computer_name, str::to_string);
+    let http = HttpForm::default();
+    let pairing = pair::start(&http, &api, &name)?;
+    println!("To pair {name}, open {}", pairing.verification_uri);
+    println!("and type the code  {}", pairing.user_code);
+    println!("(or open {})", pairing.verification_uri_complete);
+    println!("Waiting for you to confirm…");
+    let credential = pair::pair(&http, &api, &pairing, &mut thread::sleep)?;
+    pair::save(&path, &credential)?;
+    println!("Paired. This computer is now part of your Terramold account.");
+    Ok(())
+}
+
+fn unpair(args: &[String]) -> Result<(), String> {
+    let path = credential_path(args)?;
+    match std::fs::remove_file(&path) {
+        Ok(()) => println!(
+            "This computer forgot its pairing. Remove it from your account on terramold.com too."
+        ),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            println!("This computer is not paired.")
+        }
+        Err(e) => return Err(format!("{}: {e}", path.display())),
     }
     Ok(())
 }
