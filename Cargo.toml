@@ -15,6 +15,7 @@ members = [
     "crates/driver-flashforge",
     "crates/driver-chitu",
     "crates/driver-anycubic",
+    "crates/driver-formlabs",
     "crates/driver-serial",
     "crates/prepare",
     "crates/batch",
