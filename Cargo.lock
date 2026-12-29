@@ -2744,7 +2744,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-anycubic"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "terramold-driver",
  "terramold-model",
@@ -2772,7 +2772,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-chitu"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "terramold-driver",
  "terramold-driver-http",
@@ -2782,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-duet"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2792,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-flashforge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2803,7 +2803,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-formlabs"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "terramold-driver",
