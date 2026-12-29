@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use terramold_driver::{AttemptState, Driver, StagedInput, StartOutcome};
 use terramold_model::fdm::{LimitViolation, scan_gcode};
 use terramold_model::lifecycle::Actor;
+use terramold_model::loadout::Loadout;
 use terramold_model::permit::{Blocked, StartPermit};
 use terramold_model::{
     Attempt, AttemptId, ConditionStatus, Control, IllegalTransition, Integration, Job, JobPhase,
@@ -12,6 +13,7 @@ use terramold_model::{
 use thiserror::Error;
 
 const BUILD_PLATE_CLEAR: &str = "BuildPlateClear";
+const MATERIAL_LOADED: &str = "MaterialLoaded";
 const OPERATOR_PRESENT: &str = "OperatorPresent";
 const MACHINE_REACHABLE: &str = "MachineReachable";
 /// The reason of a pause someone asked for.
@@ -231,18 +233,33 @@ impl<D: Driver> Site<D> {
         self.start_if_ready(now);
     }
 
+    /// Records what the machine has loaded, as its driver reads it or an
+    /// operator declares it. A Job that needs materials starts only when
+    /// they are all loaded.
+    pub fn set_loadout(&mut self, loadout: Loadout) {
+        self.machine.loadout = loadout;
+    }
+
     /// Completes an operator task and sets the conditions it satisfies.
     pub fn complete_task(&mut self, name: &str) -> Result<(), OperatorError> {
-        let task = self
+        let index = self
             .tasks
-            .iter_mut()
-            .find(|t| t.name == name && t.phase.is_open())
+            .iter()
+            .position(|t| t.name == name && t.phase.is_open())
             .ok_or(OperatorError::NoSuchTask)?;
-        if task.kind == TaskKind::ResolveInterruption {
+        if self.tasks[index].kind == TaskKind::ResolveInterruption {
             return Err(OperatorError::NeedsOutcome);
         }
-        task.phase = TaskPhase::Done;
-        for condition in task.satisfies.clone() {
+        self.tasks[index].phase = TaskPhase::Done;
+        let task = &self.tasks[index];
+        // An operator who loads a Job's materials declares the loadout.
+        if task.satisfies.iter().any(|c| c == MATERIAL_LOADED) {
+            let job = task.job.as_deref();
+            if let Some(job) = self.jobs.iter().find(|j| Some(j.name.as_str()) == job) {
+                self.machine.loadout = Loadout::declared(&job.materials);
+            }
+        }
+        for condition in self.tasks[index].satisfies.clone() {
             self.machine
                 .status
                 .conditions
@@ -690,6 +707,15 @@ impl<D: Driver> Site<D> {
         let job = &self.jobs[index];
         let mut required = self.machine.default_preconditions();
         required.extend(job.preconditions.iter().map(String::as_str));
+        if !job.materials.is_empty() {
+            let loaded = if self.machine.loadout.satisfies(&job.materials) {
+                ConditionStatus::True
+            } else {
+                ConditionStatus::False
+            };
+            self.machine.status.conditions.set(MATERIAL_LOADED, loaded);
+            required.push(MATERIAL_LOADED);
+        }
         let attempt_id = AttemptId::from(format!("{}-{}", job.name, job.status.attempts.len() + 1));
         let permit = match StartPermit::authorize(
             Some(&lease),

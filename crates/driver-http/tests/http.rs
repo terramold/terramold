@@ -302,3 +302,46 @@ fn a_rejected_digest_is_reported_as_an_error_status() {
         Err(TransportError::Status { code: 401, .. })
     ));
 }
+
+#[test]
+fn a_raw_post_sends_the_bytes_as_they_are() {
+    let (address, rx) = serve_once(ok(r#"{"err":0}"#));
+    let answer = transport(&address)
+        .post_bytes(
+            "/rr_upload?name=0%3A%2Fgcodes%2Fa.gcode",
+            &[("X-Session-Key", "7")],
+            b"G28\n",
+        )
+        .unwrap();
+    assert_eq!(answer, br#"{"err":0}"#);
+    let request = rx.recv().unwrap();
+    assert!(
+        request
+            .head
+            .starts_with("POST /rr_upload?name=0%3A%2Fgcodes%2Fa.gcode HTTP/1.1\r\n")
+    );
+    assert_eq!(header(&request, "x-session-key"), Some("7"));
+    assert_eq!(request.body, b"G28\n");
+}
+
+#[test]
+fn a_content_type_among_the_headers_wins() {
+    let (address, rx) = serve_once(ok(r#"{"code":0}"#));
+    transport(&address)
+        .post_bytes(
+            "/uploadGcode",
+            &[("Content-Type", "multipart/form-data; boundary=b")],
+            b"--b--\r\n",
+        )
+        .unwrap();
+    let request = rx.recv().unwrap();
+    assert_eq!(
+        header(&request, "content-type"),
+        Some("multipart/form-data; boundary=b")
+    );
+    assert_eq!(
+        request.head.matches("ontent-").count(),
+        2,
+        "one type, one length"
+    );
+}

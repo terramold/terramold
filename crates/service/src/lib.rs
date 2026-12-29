@@ -10,6 +10,7 @@ pub mod config;
 pub mod console;
 pub mod install;
 pub mod pair;
+pub mod remote;
 pub mod run;
 pub mod stations;
 pub mod work;

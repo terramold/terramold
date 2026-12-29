@@ -19,6 +19,7 @@ use terramold_service::console::{
 };
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
+use terramold_service::remote::{Outcome, carry_out};
 use terramold_service::run::{Monitor, SerialOpener, open_machine};
 use terramold_service::stations;
 use terramold_service::work::HttpFiles;
@@ -256,7 +257,9 @@ fn serve_paired(
         work_dir: &work_dir,
     };
     println!("Paired: taking work from {api}");
+    let mut remote_control = site.remote_control_allowed();
     let started = Instant::now();
+    let mut watched = false;
     loop {
         let wall = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -320,7 +323,46 @@ fn serve_paired(
             shared.tasks = tasks;
             shared.batches = batches;
         }
-        thread::sleep(Duration::from_secs(5));
+        // The switch may change while the agent runs: read it again.
+        if let Ok(fresh) = config::load(config_file) {
+            remote_control = fresh.remote_control_allowed();
+        }
+        if let Ok(mut shared) = status.lock() {
+            shared.remote_control = remote_control;
+        }
+        // Hold a long poll so a command sent from far away lands at once
+        // (communities ADR 032): every second while someone watches, else
+        // at the usual pace. Without the relay, just wait.
+        match cloud.commands(if watched { 1 } else { 5 }) {
+            Ok(Some(poll)) => {
+                watched = poll.watched;
+                for command in &poll.commands {
+                    let outcome = carry_out(&mut workshop, command, remote_control);
+                    println!(
+                        "From terramold.com: {:?} {}: {}",
+                        command.kind,
+                        command.machine,
+                        outcome.state()
+                    );
+                    if let Err(e) = cloud.answer(&command.id, &outcome) {
+                        eprintln!("{e}");
+                    }
+                }
+                for id in &poll.unknown {
+                    let outcome = Outcome::Refused(
+                        "This Terramold app does not know this command. Update it.".to_owned(),
+                    );
+                    if let Err(e) = cloud.answer(id, &outcome) {
+                        eprintln!("{e}");
+                    }
+                }
+            }
+            Ok(None) => thread::sleep(Duration::from_secs(5)),
+            Err(e) => {
+                eprintln!("{e}");
+                thread::sleep(Duration::from_secs(5));
+            }
+        }
     }
 }
 

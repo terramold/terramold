@@ -6,12 +6,13 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use terramold_agent::{AgentConfig, Site};
 use terramold_batch::{Batch, BatchItem, BatchPhase, OnFailure, Part, Prepared, Recipe};
-use terramold_driver_sim::{SimConfig, SimulatedMachine};
+use terramold_driver_sim::{Fault, SimConfig, SimulatedMachine};
 use terramold_model::fdm::FdmLimits;
-use terramold_model::{ConditionStatus, Control, Input, Machine, digest};
+use terramold_model::{ConditionStatus, Control, Input, JobPhase, Machine, digest};
 use terramold_prepare::Registry;
 use terramold_prepare::limits::MachineProfile;
 use terramold_service::cloud::{Report, Work};
+use terramold_service::remote::{Outcome, RemoteCommand, RemoteKind, carry_out};
 use terramold_service::work::Files;
 use terramold_service::workshop::{Context, Ledger, Port, Station, Workshop};
 
@@ -411,4 +412,170 @@ fn the_ledger_survives_on_disk() {
     let back = load_ledger(&path).unwrap();
     assert_eq!(back.sent.len(), 1);
     assert!(back.batches.contains_key("tm-0123456789ab"));
+}
+
+fn command(kind: RemoteKind, machine: &str, job: Option<&str>) -> RemoteCommand {
+    RemoteCommand {
+        id: "0193f2a0-5b7e-7c3d-9a41-00000000000c".to_owned(),
+        kind,
+        machine: machine.to_owned(),
+        job: job.map(str::to_owned),
+    }
+}
+
+fn running_job(h: &Harness) -> String {
+    h.workshop.stations()[0]
+        .site
+        .jobs()
+        .find(|j| !j.status.phase.is_terminal())
+        .expect("a job runs")
+        .name
+        .clone()
+}
+
+#[test]
+fn the_site_sees_the_job_name_and_who_paused_it() {
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+    let name = running_job(&h);
+
+    let outcome = carry_out(
+        &mut h.workshop,
+        &command(RemoteKind::Pause, "a", None),
+        true,
+    );
+    assert_eq!(outcome, Outcome::Done);
+    h.run(5.0);
+
+    let job = h.site.reports.last().unwrap().machines[0]
+        .job
+        .clone()
+        .expect("the paused job is shown");
+    assert_eq!(job.name.as_deref(), Some(name.as_str()));
+    assert_eq!(job.pause.as_deref(), Some("requester"));
+}
+
+#[test]
+fn a_person_far_away_pauses_and_resumes_a_job() {
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+    let name = running_job(&h);
+
+    let pause = command(RemoteKind::Pause, "a", Some(&name));
+    assert_eq!(carry_out(&mut h.workshop, &pause, true), Outcome::Done);
+    h.run(5.0);
+    assert_eq!(h.site.reports.last().unwrap().machines[0].state, "paused");
+
+    let resume = command(RemoteKind::Resume, "a", Some(&name));
+    assert_eq!(carry_out(&mut h.workshop, &resume, true), Outcome::Done);
+    h.run(5.0);
+    assert_eq!(h.site.reports.last().unwrap().machines[0].state, "busy");
+}
+
+#[test]
+fn a_person_far_away_cancels_a_job() {
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+    let name = running_job(&h);
+
+    let cancel = command(RemoteKind::Cancel, "a", None);
+    assert_eq!(carry_out(&mut h.workshop, &cancel, true), Outcome::Done);
+    h.run(10.0);
+    let job = h.workshop.stations()[0]
+        .site
+        .job(&name)
+        .expect("the job is known");
+    assert_eq!(job.status.phase, JobPhase::Cancelled);
+}
+
+#[test]
+fn remote_control_turned_off_here_refuses_everything() {
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+
+    let outcome = carry_out(
+        &mut h.workshop,
+        &command(RemoteKind::Cancel, "a", None),
+        false,
+    );
+    assert!(
+        matches!(outcome, Outcome::Refused(ref m) if m.contains("turned off")),
+        "{outcome:?}"
+    );
+    assert!(
+        h.workshop.stations()[0]
+            .site
+            .jobs()
+            .any(|j| !j.status.phase.is_terminal()),
+        "the job still runs"
+    );
+}
+
+#[test]
+fn a_command_for_another_job_or_machine_is_refused() {
+    let mut h = Harness::new(&["a"]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+
+    let stale = command(RemoteKind::Cancel, "a", Some("tm-0123456789ab-old"));
+    assert!(matches!(
+        carry_out(&mut h.workshop, &stale, true),
+        Outcome::Refused(_)
+    ));
+    let nowhere = command(RemoteKind::Pause, "zz", None);
+    assert!(matches!(
+        carry_out(&mut h.workshop, &nowhere, true),
+        Outcome::Refused(_)
+    ));
+    let mut idle = Harness::new(&["b"]);
+    let nothing = command(RemoteKind::Pause, "b", None);
+    assert!(matches!(
+        carry_out(&mut idle.workshop, &nothing, true),
+        Outcome::Refused(_)
+    ));
+}
+
+#[test]
+fn a_pause_the_machine_made_is_not_resumed_from_far_away() {
+    let mut h = Harness::new(&["a"]);
+    // The machine pauses on its own at a fifth, as after a filament runout.
+    let mut interrupted = station("a");
+    interrupted.site = Site::new(
+        interrupted.site.machine().clone(),
+        SimulatedMachine::new(SimConfig {
+            attempt_duration: 100.0,
+            faults: vec![Fault::Interrupt {
+                start: 1,
+                at_fraction: 0.2,
+                reason: Some("MaterialRunout".to_owned()),
+            }],
+        }),
+        AgentConfig::default(),
+    );
+    interrupted.candidate = interrupted
+        .candidate
+        .with_label("terramold.com/family", "sim");
+    h.workshop = Workshop::new(vec![interrupted]);
+    h.send(batch(1), part(&sum()));
+    h.cycle();
+    h.run(10.0);
+    let name = running_job(&h);
+    h.run(30.0);
+    assert_eq!(h.site.reports.last().unwrap().machines[0].state, "paused");
+
+    let resume = command(RemoteKind::Resume, "a", Some(&name));
+    let outcome = carry_out(&mut h.workshop, &resume, true);
+    assert!(
+        matches!(outcome, Outcome::Refused(ref m) if m.contains("someone")),
+        "{outcome:?}"
+    );
 }

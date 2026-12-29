@@ -3,6 +3,8 @@
 //! The simulator runs on a virtual clock that tests advance explicitly, and
 //! reproduces scripted faults deterministically.
 
+pub mod farm;
+
 use std::collections::{HashMap, HashSet};
 
 use terramold_driver::{

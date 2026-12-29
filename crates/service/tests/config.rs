@@ -220,3 +220,13 @@ fn a_machine_behind_an_adapter_board_is_reached_by_its_address_and_key() {
         "the key never shows in logs: {shown}"
     );
 }
+
+#[test]
+fn remote_control_is_on_unless_turned_off() {
+    let default: SiteConfig = serde_json::from_str("{}").unwrap();
+    assert!(default.remote_control_allowed());
+    let off: SiteConfig = serde_json::from_str(r#"{"remoteControl": false}"#).unwrap();
+    assert!(!off.remote_control_allowed());
+    let saved = serde_json::to_value(&default).unwrap();
+    assert!(saved.get("remoteControl").is_none(), "{saved}");
+}

@@ -25,6 +25,7 @@ use terramold_model::fdm::{FdmLimits, scan_gcode};
 use terramold_model::permit::StartPermit;
 use terramold_model::{AttemptId, Integration, MachinePhase, digest};
 
+pub mod connect;
 #[cfg(feature = "network")]
 pub mod network;
 
@@ -135,7 +136,7 @@ fn unreachable(_: LinkError) -> DriverError {
 
 /// Reads a project and returns the plate it prints, checking every plate's
 /// G-code against `limits`.
-fn read_project(bytes: &[u8], limits: &FdmLimits) -> Result<String, DriverError> {
+pub(crate) fn read_project(bytes: &[u8], limits: &FdmLimits) -> Result<String, DriverError> {
     let not_a_project =
         || DriverError::Refused("InputRejected: a Bambu printer prints .gcode.3mf projects".into());
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| not_a_project())?;

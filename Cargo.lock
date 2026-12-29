@@ -590,6 +590,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2681,6 +2691,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tar"
+version = "0.4.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
+dependencies = [
+ "filetime",
+ "libc",
+]
+
+[[package]]
 name = "target-lexicon"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2749,6 +2769,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-driver-anycubic"
+version = "0.1.2"
+dependencies = [
+ "terramold-driver",
+ "terramold-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "terramold-driver-bambu"
 version = "0.1.2"
 dependencies = [
@@ -2765,6 +2794,47 @@ dependencies = [
  "terramold-model",
  "thiserror 2.0.21",
  "zip",
+]
+
+[[package]]
+name = "terramold-driver-chitu"
+version = "0.1.2"
+dependencies = [
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "terramold-driver-duet"
+version = "0.1.2"
+dependencies = [
+ "serde_json",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+]
+
+[[package]]
+name = "terramold-driver-flashforge"
+version = "0.1.2"
+dependencies = [
+ "serde_json",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "terramold-driver-formlabs"
+version = "0.1.2"
+dependencies = [
+ "serde_json",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
 ]
 
 [[package]]
@@ -2888,11 +2958,14 @@ dependencies = [
 name = "terramold-prepare"
 version = "0.1.2"
 dependencies = [
+ "flate2",
  "serde",
  "serde_json",
+ "tar",
  "terramold-model",
  "thiserror 2.0.21",
  "ureq",
+ "zip",
 ]
 
 [[package]]
@@ -2905,9 +2978,17 @@ dependencies = [
  "terramold-batch",
  "terramold-driver",
  "terramold-driver-adapter",
+ "terramold-driver-anycubic",
  "terramold-driver-bambu",
+ "terramold-driver-chitu",
+ "terramold-driver-duet",
+ "terramold-driver-flashforge",
+ "terramold-driver-formlabs",
  "terramold-driver-halot",
  "terramold-driver-http",
+ "terramold-driver-moonraker",
+ "terramold-driver-octoprint",
+ "terramold-driver-prusalink",
  "terramold-driver-sdcp",
  "terramold-driver-serial",
  "terramold-driver-sim",
