@@ -1,0 +1,18 @@
+[package]
+name = "terramold-driver-chitu"
+description = "Terramold driver for resin printers with ChiTu Wi-Fi boards"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

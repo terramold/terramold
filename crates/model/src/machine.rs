@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Conditions;
 use crate::fdm::FdmLimits;
+use crate::loadout::Loadout;
 
 /// How far the agent can act on a machine. See ADR 0002.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +84,9 @@ pub struct Machine {
     pub part_removal: PartRemoval,
     /// Safety limits of the FDM profile, if the machine prints FDM.
     pub fdm_limits: Option<FdmLimits>,
+    /// What it has loaded, as its driver or an operator says.
+    #[serde(default)]
+    pub loadout: Loadout,
     /// Observed state, written by the agent.
     pub status: MachineStatus,
 }
@@ -97,6 +101,7 @@ impl Machine {
             unattended: false,
             part_removal: PartRemoval::Operator,
             fdm_limits: None,
+            loadout: Loadout::default(),
             status: MachineStatus {
                 phase: MachinePhase::Unknown,
                 conditions: Conditions::default(),

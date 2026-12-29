@@ -107,10 +107,57 @@ pub enum Dialect {
     Sdcp,
     /// Creality HALOT resin printers.
     Halot,
+    /// Klipper printers through Moonraker.
+    Moonraker,
+    /// Printers behind an OctoPrint host.
+    #[serde(rename = "octoprint")]
+    OctoPrint,
+    /// Prusa printers with PrusaLink, such as the MK4, XL, MINI and SL1S.
+    #[serde(rename = "prusalink")]
+    PrusaLink,
+    /// Duet boards and other machines running RepRapFirmware.
+    Duet,
+    /// FlashForge printers in LAN mode.
+    #[serde(rename = "flashforge")]
+    FlashForge,
+    /// Resin printers with a ChiTu Wi-Fi board.
+    Chitu,
+    /// Anycubic Photon Mono X and Mono SE printers, observed only.
+    Anycubic,
+    /// Formlabs printers through PreFormServer.
+    Formlabs,
+    /// Bambu Lab printers through Bambu Connect, without Developer Mode.
+    #[serde(rename = "bambu-connect")]
+    BambuConnect,
+    /// A simulated machine, for trying the Oficina without machines.
+    Simulated,
+}
+
+impl Dialect {
+    /// The name site.json uses for it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Dialect::Grbl => "grbl",
+            Dialect::Marlin => "marlin",
+            Dialect::Bambu => "bambu",
+            Dialect::Sdcp => "sdcp",
+            Dialect::Halot => "halot",
+            Dialect::Moonraker => "moonraker",
+            Dialect::OctoPrint => "octoprint",
+            Dialect::PrusaLink => "prusalink",
+            Dialect::Duet => "duet",
+            Dialect::FlashForge => "flashforge",
+            Dialect::Chitu => "chitu",
+            Dialect::Anycubic => "anycubic",
+            Dialect::Formlabs => "formlabs",
+            Dialect::BambuConnect => "bambu-connect",
+            Dialect::Simulated => "simulated",
+        }
+    }
 }
 
 /// How the agent reaches a machine.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Connection {
     /// A serial line, usually over USB.
@@ -162,6 +209,97 @@ pub enum Connection {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         certificate_sha256: Option<String>,
     },
+    /// A printer with a web API: Moonraker, OctoPrint, PrusaLink or
+    /// RepRapFirmware.
+    #[serde(rename_all = "camelCase")]
+    Http {
+        /// Where its API answers, such as `http://voron.local:7125`.
+        url: String,
+        /// OctoPrint and Moonraker: the API key, when one is required.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        api_key: Option<String>,
+        /// PrusaLink: the user name shown in the printer's settings.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        user: Option<String>,
+        /// PrusaLink: its password; RepRapFirmware: the board password.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+        /// PrusaLink: the storage attempt files go to, `usb` unless set.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        storage: Option<String>,
+    },
+    /// A FlashForge printer on the local network. With its serial number
+    /// and check code it is driven over the LAN-mode API; without them it
+    /// is only observed, as older models are.
+    #[serde(rename = "flashforge", rename_all = "camelCase")]
+    FlashForge {
+        /// Its address on the local network.
+        host: String,
+        /// Its serial number.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        serial: Option<String>,
+        /// The check code shown on its screen in LAN mode.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        check_code: Option<String>,
+        /// Whether it levels its bed before each print.
+        #[serde(default)]
+        level_before_print: bool,
+    },
+    /// A resin printer with a ChiTu Wi-Fi board.
+    Chitu {
+        /// Its address on the local network.
+        host: String,
+        /// The extension of the files it prints, such as `ctb`.
+        #[serde(default = "default_chitu_extension")]
+        extension: String,
+    },
+    /// An Anycubic Photon Mono X or Mono SE on the local network.
+    Anycubic {
+        /// Its address on the local network.
+        host: String,
+    },
+    /// A Formlabs printer, through PreFormServer on this computer.
+    #[serde(rename = "preform")]
+    PreForm {
+        /// Where PreFormServer listens.
+        #[serde(default = "default_preform_url")]
+        url: String,
+        /// The printer's serial name, such as `Form4-CalmBear`.
+        printer: String,
+    },
+    /// A Bambu Lab printer through Bambu Connect. With its address, serial
+    /// number and access code it is also observed on the local network.
+    #[serde(rename_all = "camelCase")]
+    BambuConnect {
+        /// Its address on the local network.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        host: Option<String>,
+        /// Its serial number.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        serial: Option<String>,
+        /// The LAN access code shown on its screen.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        access_code: Option<String>,
+        /// The fingerprint of its certificate, recorded on first contact.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        certificate_sha256: Option<String>,
+    },
+    /// A simulated machine that runs on this computer's clock.
+    #[serde(rename_all = "camelCase")]
+    Simulated {
+        /// How long each attempt takes in simulated seconds.
+        #[serde(default = "default_attempt_seconds")]
+        attempt_seconds: f64,
+        /// How many times faster than real time it runs.
+        #[serde(default = "default_speed")]
+        speed: f64,
+        /// The share of attempts that go wrong, from 0 to 1.
+        #[serde(default)]
+        failure_rate: f64,
+        /// The seed the faults are drawn from.
+        #[serde(default = "default_seed")]
+        seed: u64,
+    },
 }
 
 impl std::fmt::Debug for Connection {
@@ -200,8 +338,77 @@ impl std::fmt::Debug for Connection {
                 .field("serial", serial)
                 .field("certificate_sha256", certificate_sha256)
                 .finish_non_exhaustive(),
+            Connection::Http {
+                url, user, storage, ..
+            } => f
+                .debug_struct("Http")
+                .field("url", url)
+                .field("user", user)
+                .field("storage", storage)
+                .finish_non_exhaustive(),
+            Connection::FlashForge {
+                host,
+                serial,
+                level_before_print,
+                ..
+            } => f
+                .debug_struct("FlashForge")
+                .field("host", host)
+                .field("serial", serial)
+                .field("level_before_print", level_before_print)
+                .finish_non_exhaustive(),
+            Connection::Chitu { host, extension } => f
+                .debug_struct("Chitu")
+                .field("host", host)
+                .field("extension", extension)
+                .finish(),
+            Connection::Anycubic { host } => {
+                f.debug_struct("Anycubic").field("host", host).finish()
+            }
+            Connection::PreForm { url, printer } => f
+                .debug_struct("PreForm")
+                .field("url", url)
+                .field("printer", printer)
+                .finish(),
+            Connection::BambuConnect { host, serial, .. } => f
+                .debug_struct("BambuConnect")
+                .field("host", host)
+                .field("serial", serial)
+                .finish_non_exhaustive(),
+            Connection::Simulated {
+                attempt_seconds,
+                speed,
+                failure_rate,
+                seed,
+            } => f
+                .debug_struct("Simulated")
+                .field("attempt_seconds", attempt_seconds)
+                .field("speed", speed)
+                .field("failure_rate", failure_rate)
+                .field("seed", seed)
+                .finish(),
         }
     }
+}
+
+fn default_chitu_extension() -> String {
+    "ctb".into()
+}
+
+fn default_preform_url() -> String {
+    "http://127.0.0.1:44388".into()
+}
+
+fn default_attempt_seconds() -> f64 {
+    600.0
+}
+
+fn default_speed() -> f64 {
+    60.0
+}
+
+fn default_seed() -> u64 {
+    1
 }
 
 fn default_sdcp_extension() -> String {
@@ -246,21 +453,12 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
     for (path, dialect) in found {
         let known = config.machines.iter().any(|m| match &m.connection {
             Connection::Serial { path: p, .. } => p == path,
-            Connection::Tcp { .. }
-            | Connection::Sdcp { .. }
-            | Connection::Halot { .. }
-            | Connection::BambuLan { .. } => false,
+            _ => false,
         });
         if known {
             continue;
         }
-        let prefix = match dialect {
-            Dialect::Grbl => "grbl",
-            Dialect::Marlin => "marlin",
-            Dialect::Bambu => "bambu",
-            Dialect::Sdcp => "sdcp",
-            Dialect::Halot => "halot",
-        };
+        let prefix = dialect.name();
         let name = (1..)
             .map(|n| format!("{prefix}-{n}"))
             .find(|n| !config.machines.iter().any(|m| &m.name == n))

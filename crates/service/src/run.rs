@@ -5,13 +5,26 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use terramold_driver::Driver;
+use terramold_driver_anycubic::AnycubicDriver;
+use terramold_driver_bambu::connect::{ConnectConfig, ConnectDriver, SystemLauncher};
 use terramold_driver_bambu::network::{LanLink, LanSettings};
 use terramold_driver_bambu::{BambuConfig, BambuDriver};
+use terramold_driver_chitu::{ChituConfig, ChituDriver, UdpLink};
+use terramold_driver_duet::{DuetConfig, DuetDriver};
+use terramold_driver_flashforge::legacy::LegacyDriver;
+use terramold_driver_flashforge::{FlashForgeConfig, FlashForgeDriver};
+use terramold_driver_formlabs::{FormlabsConfig, FormlabsDriver};
 use terramold_driver_halot::network::HalotLink;
 use terramold_driver_halot::{HalotConfig, HalotDriver};
+use terramold_driver_http::HttpTransport;
+use terramold_driver_moonraker::{MoonrakerConfig, MoonrakerDriver};
+use terramold_driver_octoprint::{OctoPrintConfig, OctoPrintDriver};
+use terramold_driver_prusalink::{PrusaLinkConfig, PrusaLinkDriver};
 use terramold_driver_sdcp::network::{SdcpLink, discover};
 use terramold_driver_sdcp::{SdcpConfig, SdcpDriver};
 use terramold_driver_serial::{GrblLimits, LinkConfig, Port, SerialDriver};
+use terramold_driver_sim::farm::{Paced, WallClock, random_faults};
+use terramold_driver_sim::{SimConfig, SimulatedMachine};
 use terramold_model::MachinePhase;
 use terramold_model::fdm::FdmLimits;
 
@@ -47,8 +60,11 @@ fn line_driver<P: Port>(
                 .map(|max_spindle_speed| GrblLimits { max_spindle_speed }),
         },
         Dialect::Marlin => terramold_driver_serial::Dialect::Marlin { fdm_limits },
-        Dialect::Bambu | Dialect::Sdcp | Dialect::Halot => {
-            return Err("this printer is reached over its own network connection".into());
+        other => {
+            return Err(format!(
+                "{} machines are not reached over a serial line or TCP",
+                other.name()
+            ));
         }
     };
     Ok(Box::new(SerialDriver::new(
@@ -74,6 +90,12 @@ pub fn open_machine(
             max_bed_temperature: s.max_bed_temperature?,
         })
     });
+    if !fits(machine.dialect, &machine.connection) {
+        return Err(format!(
+            "a {} machine cannot be reached with this connection",
+            machine.dialect.name()
+        ));
+    }
     match &machine.connection {
         Connection::Serial { path, baud_rate } => {
             let port =
@@ -131,6 +153,198 @@ pub fn open_machine(
             };
             Ok((Box::new(BambuDriver::new(link, config)), pin))
         }
+        Connection::Http {
+            url,
+            api_key,
+            user,
+            password,
+            storage,
+        } => Ok((
+            web_driver(
+                machine.dialect,
+                url,
+                api_key,
+                user,
+                password,
+                storage,
+                fdm_limits,
+            )?,
+            None,
+        )),
+        Connection::FlashForge {
+            host,
+            serial: Some(serial),
+            check_code: Some(check_code),
+            level_before_print,
+        } => {
+            let url = format!("http://{host}:{}", terramold_driver_flashforge::HTTP_PORT);
+            let config = FlashForgeConfig {
+                serial: serial.clone(),
+                check_code: check_code.clone(),
+                fdm_limits,
+                level_before_print: *level_before_print,
+            };
+            Ok((
+                Box::new(FlashForgeDriver::new(http(&url, None), config)),
+                None,
+            ))
+        }
+        Connection::FlashForge { host, .. } => {
+            let link = terramold_driver_flashforge::legacy::TcpLink::connect(host)
+                .map_err(|e| e.to_string())?;
+            Ok((Box::new(LegacyDriver::new(link)), None))
+        }
+        Connection::Chitu { host, extension } => {
+            let link = UdpLink::connect(host).map_err(|e| e.to_string())?;
+            let config = ChituConfig {
+                extension: extension.clone(),
+            };
+            Ok((Box::new(ChituDriver::new(link, config)), None))
+        }
+        Connection::Anycubic { host } => Ok((
+            Box::new(AnycubicDriver::new(
+                terramold_driver_anycubic::TcpLink::new(host),
+            )),
+            None,
+        )),
+        Connection::PreForm { url, printer } => {
+            let config = FormlabsConfig {
+                printer: printer.clone(),
+                inbox: handoff_folder("formlabs"),
+            };
+            Ok((Box::new(FormlabsDriver::new(http(url, None), config)), None))
+        }
+        Connection::BambuConnect {
+            host,
+            serial,
+            access_code,
+            certificate_sha256,
+        } => {
+            let link = match (host, serial, access_code) {
+                (Some(host), Some(serial), Some(access_code)) => Some(
+                    LanLink::connect(LanSettings {
+                        host: host.clone(),
+                        serial: serial.clone(),
+                        access_code: access_code.clone(),
+                        certificate_sha256: certificate_sha256.clone(),
+                    })
+                    .map_err(|e| e.to_string())?,
+                ),
+                _ => None,
+            };
+            let config = ConnectConfig {
+                fdm_limits,
+                inbox: handoff_folder("bambu-connect"),
+            };
+            Ok((
+                Box::new(ConnectDriver::new(SystemLauncher, link, config)),
+                None,
+            ))
+        }
+        Connection::Simulated {
+            attempt_seconds,
+            speed,
+            failure_rate,
+            seed,
+        } => {
+            let sim = SimulatedMachine::new(SimConfig {
+                attempt_duration: attempt_seconds.max(1.0),
+                faults: random_faults(*seed, *failure_rate, 10_000),
+            });
+            Ok((
+                Box::new(Paced::new(sim, WallClock::default(), *speed)),
+                None,
+            ))
+        }
+    }
+}
+
+/// Whether a machine of `dialect` can be reached with `connection`.
+fn fits(dialect: Dialect, connection: &Connection) -> bool {
+    match connection {
+        Connection::Serial { .. } | Connection::Tcp { .. } => {
+            matches!(dialect, Dialect::Grbl | Dialect::Marlin)
+        }
+        Connection::Sdcp { .. } => dialect == Dialect::Sdcp,
+        Connection::Halot { .. } => dialect == Dialect::Halot,
+        Connection::BambuLan { .. } => dialect == Dialect::Bambu,
+        Connection::Http { .. } => matches!(
+            dialect,
+            Dialect::Moonraker | Dialect::OctoPrint | Dialect::PrusaLink | Dialect::Duet
+        ),
+        Connection::FlashForge { .. } => dialect == Dialect::FlashForge,
+        Connection::Chitu { .. } => dialect == Dialect::Chitu,
+        Connection::Anycubic { .. } => dialect == Dialect::Anycubic,
+        Connection::PreForm { .. } => dialect == Dialect::Formlabs,
+        Connection::BambuConnect { .. } => dialect == Dialect::BambuConnect,
+        Connection::Simulated { .. } => dialect == Dialect::Simulated,
+    }
+}
+
+/// How long one request to a printer's web API may take.
+const WEB_TIMEOUT: Duration = Duration::from_secs(15);
+
+fn http(url: &str, api_key: Option<String>) -> HttpTransport {
+    HttpTransport::new(url, api_key, WEB_TIMEOUT)
+}
+
+/// A driver for a printer with a web API.
+fn web_driver(
+    dialect: Dialect,
+    url: &str,
+    api_key: &Option<String>,
+    user: &Option<String>,
+    password: &Option<String>,
+    storage: &Option<String>,
+    fdm_limits: Option<FdmLimits>,
+) -> Result<Box<dyn Driver>, String> {
+    Ok(match dialect {
+        Dialect::Moonraker => Box::new(MoonrakerDriver::new(
+            http(url, api_key.clone()),
+            MoonrakerConfig { fdm_limits },
+        )),
+        Dialect::OctoPrint => Box::new(OctoPrintDriver::new(
+            http(url, api_key.clone()),
+            OctoPrintConfig { fdm_limits },
+        )),
+        Dialect::PrusaLink => {
+            let transport = match (user, password) {
+                (Some(user), Some(password)) => {
+                    HttpTransport::with_digest(url, user, password, WEB_TIMEOUT)
+                }
+                _ => http(url, api_key.clone()),
+            };
+            let mut config = PrusaLinkConfig {
+                fdm_limits,
+                ..PrusaLinkConfig::default()
+            };
+            if let Some(storage) = storage {
+                config.storage.clone_from(storage);
+            }
+            Box::new(PrusaLinkDriver::new(transport, config))
+        }
+        Dialect::Duet => Box::new(DuetDriver::new(
+            http(url, None),
+            DuetConfig {
+                fdm_limits,
+                password: password.clone(),
+            },
+        )),
+        other => return Err(format!("{} machines have no web API", other.name())),
+    })
+}
+
+/// The folder files are left in for an app on this computer to pick up,
+/// such as Bambu Connect or PreFormServer.
+fn handoff_folder(app: &str) -> std::path::PathBuf {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(std::path::PathBuf::from);
+    match home {
+        Some(home) => crate::config::default_path(home)
+            .with_file_name("handoff")
+            .join(app),
+        None => std::env::temp_dir().join("terramold").join(app),
     }
 }
 
@@ -221,11 +435,5 @@ impl<O> std::fmt::Debug for Monitor<O> {
 }
 
 fn firmware(dialect: Dialect) -> &'static str {
-    match dialect {
-        Dialect::Grbl => "grbl",
-        Dialect::Marlin => "marlin",
-        Dialect::Bambu => "bambu",
-        Dialect::Sdcp => "sdcp",
-        Dialect::Halot => "halot",
-    }
+    dialect.name()
 }

@@ -11,6 +11,11 @@ members = [
     "crates/driver-moonraker",
     "crates/driver-octoprint",
     "crates/driver-prusalink",
+    "crates/driver-duet",
+    "crates/driver-flashforge",
+    "crates/driver-chitu",
+    "crates/driver-anycubic",
+    "crates/driver-formlabs",
     "crates/driver-serial",
     "crates/prepare",
     "crates/batch",
@@ -21,7 +26,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"

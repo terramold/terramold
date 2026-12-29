@@ -1,0 +1,42 @@
+{
+  "machines": [
+    {
+      "name": "sim-fdm-1",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 1800, "speed": 60, "seed": 1 } }
+    },
+    {
+      "name": "sim-fdm-2",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 2400, "speed": 60, "failureRate": 0.1, "seed": 2 } }
+    },
+    {
+      "name": "sim-fdm-3",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 3600, "speed": 60, "failureRate": 0.2, "seed": 3 } }
+    },
+    {
+      "name": "sim-resin",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 5400, "speed": 60, "failureRate": 0.05, "seed": 4 } }
+    },
+    {
+      "name": "sim-cnc",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 1200, "speed": 60, "seed": 5 } }
+    },
+    {
+      "name": "sim-laser",
+      "dialect": "simulated",
+      "connection": { "simulated": { "attemptSeconds": 600, "speed": 60, "seed": 6 } }
+    }
+  ],
+  "setup": {
+    "sim-fdm-1": { "process": "fdm", "sizeMm": [256, 256, 256], "settings": { "nozzleDiameter": 0.4 }, "unattended": true },
+    "sim-fdm-2": { "process": "fdm", "sizeMm": [220, 220, 250], "settings": { "nozzleDiameter": 0.4 }, "unattended": true },
+    "sim-fdm-3": { "process": "fdm", "sizeMm": [350, 350, 350], "settings": { "nozzleDiameter": 0.6 }, "unattended": true },
+    "sim-resin": { "process": "resin", "sizeMm": [218, 123, 260], "unattended": true },
+    "sim-cnc": { "process": "cnc", "sizeMm": [300, 180, 45], "maxFeedRate": 1000 },
+    "sim-laser": { "process": "laser", "sizeMm": [400, 400, 10], "maxFeedRate": 6000 }
+  }
+}

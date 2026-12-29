@@ -18,6 +18,76 @@ pub struct Status {
     pub account: Account,
     /// Whether people may pause, resume or cancel jobs from terramold.com.
     pub remote_control: bool,
+    /// The name people know this computer by.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub computer: String,
+    /// What each busy machine is making.
+    pub jobs: Vec<JobSummary>,
+    /// The Batches this computer makes, newest work from terramold.com.
+    pub batches: Vec<BatchSummary>,
+    /// Things a person must do at a machine.
+    pub tasks: Vec<TaskSummary>,
+}
+
+/// What one machine is making.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct JobSummary {
+    /// The machine's name.
+    pub machine: String,
+    /// What people call the work.
+    pub title: String,
+    /// From 0 to 100.
+    pub progress: f64,
+}
+
+/// A Batch, as the workshop window shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BatchSummary {
+    /// Its name.
+    pub name: String,
+    /// The Parts it makes, by name.
+    pub title: String,
+    /// Its phase in lowercase, such as `running`.
+    pub phase: String,
+    /// Copies asked for.
+    pub requested: u32,
+    /// Copies made.
+    pub made: u32,
+    /// Copies being made.
+    pub running: u32,
+    /// Copies that failed.
+    pub failed: u32,
+}
+
+/// Sums a Batch over its Parts.
+pub fn batch_summary(batch: &terramold_batch::Batch) -> BatchSummary {
+    let items = &batch.status.items;
+    let sum = |f: fn(&terramold_batch::ItemStatus) -> u32| items.iter().map(f).sum();
+    BatchSummary {
+        name: batch.name.clone(),
+        title: batch
+            .items
+            .iter()
+            .map(|i| i.part.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
+        phase: format!("{:?}", batch.status.phase).to_lowercase(),
+        requested: sum(|i| i.requested),
+        made: sum(|i| i.made),
+        running: sum(|i| i.running),
+        failed: sum(|i| i.failed),
+    }
+}
+
+/// Something a person must do at a machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TaskSummary {
+    /// Stable key.
+    pub key: String,
+    /// The machine's name.
+    pub machine: String,
+    /// What to do.
+    pub text: String,
 }
 
 /// Where this computer stands with a Terramold account.
@@ -183,96 +253,15 @@ fn json(status: &Status) -> Response<io::Cursor<Vec<u8>>> {
     Response::from_string(body).with_header(header("application/json"))
 }
 
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-/// Styles for the console page: plain, readable, orange only on the mark.
-const STYLE: &str = "\
-:root{color-scheme:light dark;--line:#e4e4e7;--muted:#71717a}\
-@media (prefers-color-scheme:dark){:root{--line:#3f3f46;--muted:#a1a1aa}}\
-body{font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;margin:0 auto;max-width:720px;padding:32px 20px}\
-header{display:flex;align-items:center;gap:10px;margin-bottom:24px}\
-.mark{width:14px;height:14px;border-radius:50%;background:#ff5a1f}\
-h1{font-size:18px;font-weight:600;margin:0}\
-ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px}\
-li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:14px 16px}\
-li+li{border-top:1px solid var(--line)}\
-.name{font-weight:600}.firmware,.note{color:var(--muted);font-size:13px}\
-.state{justify-self:end;font-size:13px;font-weight:500}\
-.state::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#a1a1aa}\
-.on .state::before{background:#16a34a}\
-.note{grid-column:1/-1}\
-.empty{color:var(--muted)}\
-.account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 20px}\
-.code{font:600 17px ui-monospace,monospace;letter-spacing:.08em}\
-button{font:inherit;font-weight:500;height:40px;padding:0 16px;border:0;border-radius:8px;background:#ff5a1f;color:#fff;cursor:pointer}";
+/// The workshop window: one page that draws itself from `/api/status`.
+const APP: &str = include_str!("console/app.html");
 
 fn page(status: &Status) -> Response<io::Cursor<Vec<u8>>> {
-    let rows: String = if status.machines.is_empty() {
-        "<p class=\"empty\">No machines yet.</p>".into()
-    } else {
-        let items: String = status
-            .machines
-            .iter()
-            .map(|m| {
-                let state = if m.connected {
-                    m.phase.as_str()
-                } else {
-                    "Not connected"
-                };
-                let note = m
-                    .message
-                    .as_deref()
-                    .map(|n| format!("<span class=\"note\">{}</span>", escape(n)))
-                    .unwrap_or_default();
-                format!(
-                    "<li class=\"{}\"><span class=\"name\">{}</span>\
-                     <span class=\"state\">{}</span>\
-                     <span class=\"firmware\">{}</span>{note}</li>",
-                    if m.connected { "on" } else { "off" },
-                    escape(&m.name),
-                    escape(state),
-                    escape(&m.firmware),
-                )
-            })
-            .collect();
-        format!("<ul>{items}</ul>")
-    };
-    let account = match &status.account {
-        Account::Paired => "<p class=\"account\">Connected to your Terramold account.</p>".into(),
-        Account::Pairing { code, url } => format!(
-            "<p class=\"account\">Type <strong class=\"code\">{}</strong> at \
-             <a href=\"{url}\" target=\"_blank\" rel=\"noopener\">{}</a> to connect \
-             this computer.</p>",
-            escape(code),
-            escape(url.split('?').next().unwrap_or(url)),
-            url = escape(url),
-        ),
-        Account::Unpaired | Account::Failed { .. } => {
-            let note = match &status.account {
-                Account::Failed { message } => {
-                    format!("<span class=\"note\">{}</span>", escape(message))
-                }
-                _ => String::new(),
-            };
-            format!(
-                "<p class=\"account\"><button type=\"button\" onclick=\"\
-                 fetch('/api/pair',{{method:'POST',headers:{{'{ACTION_HEADER}':'1'}}}})\
-                 .then(()=>setTimeout(()=>location.reload(),1500))\">\
-                 Connect to your account</button>{note}</p>"
-            )
-        }
-    };
-    let body = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <title>Terramold</title><meta http-equiv=\"refresh\" content=\"5\">\
-         <style>{STYLE}</style></head><body><header><span class=\"mark\"></span>\
-         <h1>Terramold on this computer</h1></header>{account}{rows}</body></html>"
-    );
+    // The first answer rides in the page, so it shows at once. JSON in a
+    // script element must not close it: every `<` is written escaped.
+    let first = serde_json::to_string(status)
+        .unwrap_or_else(|_| "null".into())
+        .replace('<', "\\u003c");
+    let body = APP.replace("/*STATUS*/", &first);
     Response::from_string(body).with_header(header("text/html; charset=utf-8"))
 }

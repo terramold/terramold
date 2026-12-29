@@ -12,8 +12,18 @@ use crate::workshop::Station;
 fn usual_process(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Grbl => "cnc",
-        Dialect::Marlin | Dialect::Bambu => "fdm",
-        Dialect::Sdcp | Dialect::Halot => "terramold.com/resin",
+        Dialect::Marlin
+        | Dialect::Bambu
+        | Dialect::BambuConnect
+        | Dialect::Moonraker
+        | Dialect::OctoPrint
+        | Dialect::PrusaLink
+        | Dialect::Duet
+        | Dialect::FlashForge
+        | Dialect::Simulated => "fdm",
+        Dialect::Sdcp | Dialect::Halot | Dialect::Chitu | Dialect::Anycubic | Dialect::Formlabs => {
+            "terramold.com/resin"
+        }
     }
 }
 
@@ -24,6 +34,16 @@ fn firmware(dialect: Dialect) -> &'static str {
         Dialect::Bambu => "bambu-lan",
         Dialect::Sdcp => "elegoo-sdcp",
         Dialect::Halot => "creality-halot",
+        Dialect::BambuConnect => "bambu-connect",
+        Dialect::Moonraker => "moonraker",
+        Dialect::OctoPrint => "octoprint",
+        Dialect::PrusaLink => "prusalink",
+        Dialect::Duet => "duet",
+        Dialect::FlashForge => "flashforge",
+        Dialect::Chitu => "chitu-wifi",
+        Dialect::Anycubic => "anycubic-lan",
+        Dialect::Formlabs => "formlabs",
+        Dialect::Simulated => "simulator",
     }
 }
 

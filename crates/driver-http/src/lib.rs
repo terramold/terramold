@@ -70,6 +70,19 @@ pub trait Transport {
         Err(unsupported("PUT", path))
     }
 
+    /// Sends a POST request with a raw body and extra headers, as
+    /// RepRapFirmware's upload expects. APIs that do not use it need not
+    /// implement it.
+    fn post_bytes(
+        &mut self,
+        path: &str,
+        headers: &[(&str, &str)],
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        let _ = (headers, bytes);
+        Err(unsupported("POST", path))
+    }
+
     /// Sends a DELETE request. APIs that do not use it need not implement it.
     fn delete(&mut self, path: &str) -> Result<Vec<u8>, TransportError> {
         Err(unsupported("DELETE", path))

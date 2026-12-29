@@ -71,6 +71,24 @@ pub struct ToolSpec {
     /// The largest output accepted, in bytes.
     #[serde(default = "default_max_output")]
     pub max_output_bytes: u64,
+    /// Whether the tool needs the network. Tools run without it unless they
+    /// say so, so that a design cannot make a tool send anything out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub network: bool,
+}
+
+/// What keeps a tool off the network while it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Isolation {
+    /// The tool runs without network access: in its own network namespace
+    /// on Linux, or in a sandbox profile that denies the network on macOS.
+    NoNetwork,
+    /// The tool asked for the network and has it.
+    Network,
+    /// This system cannot take the network away (Windows, or a Linux kernel
+    /// without unprivileged user namespaces). The tool still runs in an
+    /// empty work directory with a cleared environment and a time limit.
+    Unavailable,
 }
 
 fn default_version_args() -> Vec<String> {
@@ -111,6 +129,7 @@ pub struct CommandPreparer {
     spec: ToolSpec,
     program: PathBuf,
     version: String,
+    isolation: Isolation,
 }
 
 impl CommandPreparer {
@@ -120,11 +139,24 @@ impl CommandPreparer {
             .ok_or_else(|| ToolError::NotFound(spec.program.display().to_string()))?;
         let version = read_version(&program, &spec.version_args)
             .map_or_else(|| "unknown".to_string(), |v| v.to_string());
+        let isolation = if spec.network {
+            Isolation::Network
+        } else if sandbox::available() {
+            Isolation::NoNetwork
+        } else {
+            Isolation::Unavailable
+        };
         Ok(CommandPreparer {
             spec,
             program,
             version,
+            isolation,
         })
+    }
+
+    /// What keeps the tool off the network.
+    pub fn isolation(&self) -> Isolation {
+        self.isolation
     }
 
     /// The settings as the tool reads them: renamed to the tool's own
@@ -236,7 +268,10 @@ impl CommandPreparer {
 
         let stdout = std::fs::File::create(work.join("stdout.log")).map_err(crate::io_failure)?;
         let stderr = std::fs::File::create(work.join("stderr.log")).map_err(crate::io_failure)?;
-        let mut command = Command::new(&self.program);
+        let mut command = match self.isolation {
+            Isolation::NoNetwork => sandbox::command(&self.program),
+            Isolation::Network | Isolation::Unavailable => Command::new(&self.program),
+        };
         command
             .args(&args)
             .current_dir(work)
@@ -430,6 +465,67 @@ fn isolate(command: &mut Command) {
 
 #[cfg(not(unix))]
 fn isolate(_command: &mut Command) {}
+
+/// Running a program without network access.
+///
+/// On Linux the program runs in a new user and network namespace, which
+/// holds only a loopback interface; `unshare` replaces itself with the
+/// program, so the process group and the time limit work as before. On
+/// macOS it runs under `sandbox-exec` with a profile that denies the
+/// network. Both are checked once, by running `true` the same way.
+mod sandbox {
+    use std::path::Path;
+    use std::process::Command;
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    use std::process::Stdio;
+    use std::sync::OnceLock;
+
+    #[cfg(target_os = "linux")]
+    const WRAPPER: (&str, &[&str]) = ("unshare", &["--user", "--map-root-user", "--net", "--"]);
+    #[cfg(target_os = "macos")]
+    const WRAPPER: (&str, &[&str]) = (
+        "/usr/bin/sandbox-exec",
+        &["-p", "(version 1)(allow default)(deny network*)", "--"],
+    );
+
+    /// Whether programs can be run without the network here.
+    pub(super) fn available() -> bool {
+        static AVAILABLE: OnceLock<bool> = OnceLock::new();
+        *AVAILABLE.get_or_init(probe)
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fn probe() -> bool {
+        let (wrapper, args) = WRAPPER;
+        Command::new(wrapper)
+            .args(args)
+            .arg("true")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    fn probe() -> bool {
+        false
+    }
+
+    /// A command that runs `program` without the network.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub(super) fn command(program: &Path) -> Command {
+        let (wrapper, args) = WRAPPER;
+        let mut command = Command::new(wrapper);
+        command.args(args).arg(program);
+        command
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    pub(super) fn command(program: &Path) -> Command {
+        Command::new(program)
+    }
+}
 
 #[cfg(unix)]
 fn kill_group(pid: u32) {

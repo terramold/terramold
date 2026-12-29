@@ -119,10 +119,17 @@ impl HttpTransport {
             Payload::Bytes {
                 content_type,
                 bytes,
-            } => run(
-                &self.agent,
-                request.header("Content-Type", content_type).body(*bytes),
-            ),
+            } => {
+                // A Content-Type among the headers, as on a hand-built
+                // multipart body, wins over the payload's.
+                let typed = headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
+                if !typed {
+                    request = request.header("Content-Type", content_type);
+                }
+                run(&self.agent, request.body(*bytes))
+            }
         };
         let mut response = response.map_err(classify)?;
         let status = response.status().as_u16();
@@ -218,6 +225,23 @@ impl Transport for HttpTransport {
     ) -> Result<Vec<u8>, TransportError> {
         self.send(
             "PUT",
+            path,
+            headers,
+            Payload::Bytes {
+                content_type: "application/octet-stream".into(),
+                bytes,
+            },
+        )
+    }
+
+    fn post_bytes(
+        &mut self,
+        path: &str,
+        headers: &[(&str, &str)],
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        self.send(
+            "POST",
             path,
             headers,
             Payload::Bytes {

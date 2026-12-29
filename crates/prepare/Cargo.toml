@@ -14,6 +14,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+flate2 = "1.1"
+tar = { version = "0.4.47", default-features = false }
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
+
 
 [lints]
 workspace = true

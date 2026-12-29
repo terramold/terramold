@@ -50,3 +50,25 @@ fn on_windows_the_agent_is_found_beside_an_installed_app_only() {
         "a build run by hand installs nothing"
     );
 }
+
+#[test]
+fn on_linux_the_agent_is_found_beside_a_packaged_app_only() {
+    use terramold_tray::login::packaged;
+    assert_eq!(
+        packaged("/usr/bin/terramold-tray"),
+        Some("/usr/bin/terramold".to_string())
+    );
+    assert_eq!(
+        packaged("/opt/terramold/bin/terramold-tray"),
+        Some("/opt/terramold/bin/terramold".to_string())
+    );
+    assert_eq!(
+        packaged("/tmp/.mount_TerramXYZ/usr/bin/terramold-tray"),
+        Some("/tmp/.mount_TerramXYZ/usr/bin/terramold".to_string()),
+        "an AppImage mounts its own usr/bin"
+    );
+    assert_eq!(
+        packaged("/home/ada/src/terramold/target/debug/terramold-tray"),
+        None
+    );
+}

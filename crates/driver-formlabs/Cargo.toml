@@ -1,0 +1,18 @@
+[package]
+name = "terramold-driver-formlabs"
+description = "Terramold driver for Formlabs printers through the Formlabs Local API of PreFormServer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
