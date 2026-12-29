@@ -2,7 +2,8 @@
 //!
 //! These tests are ignored by default because CI does not install slicers or
 //! CAM tools. Run them with `cargo test -p terramold-prepare -- --ignored`
-//! after installing the tool, for example `cargo install svg2gcode-cli@0.0.17 --locked`.
+//! after installing the tool, for example `cargo install svg2gcode-cli@0.0.17 --locked`
+//! or `apt-get install prusa-slicer`.
 #![cfg(unix)]
 
 mod common;
@@ -67,6 +68,83 @@ fn svg2gcode_cuts_a_rectangle_inside_the_laser_bed() {
     );
     assert!(
         out.preparer.version.starts_with("0.0."),
+        "{}",
+        out.preparer.version
+    );
+}
+
+/// A 20 mm cube as ASCII STL, two triangles per face.
+fn cube_stl(size: f64) -> String {
+    let s = size;
+    let v = |x: f64, y: f64, z: f64| format!("vertex {x} {y} {z}");
+    let faces: [[(f64, f64, f64); 4]; 6] = [
+        [(0., 0., 0.), (0., s, 0.), (s, s, 0.), (s, 0., 0.)],
+        [(0., 0., s), (s, 0., s), (s, s, s), (0., s, s)],
+        [(0., 0., 0.), (s, 0., 0.), (s, 0., s), (0., 0., s)],
+        [(0., s, 0.), (0., s, s), (s, s, s), (s, s, 0.)],
+        [(0., 0., 0.), (0., 0., s), (0., s, s), (0., s, 0.)],
+        [(s, 0., 0.), (s, s, 0.), (s, s, s), (s, 0., s)],
+    ];
+    let mut out = String::from("solid cube\n");
+    for [a, b, c, d] in faces {
+        for [p, q, r] in [[a, b, c], [a, c, d]] {
+            out.push_str("facet normal 0 0 0\nouter loop\n");
+            for (x, y, z) in [p, q, r] {
+                out.push_str(&v(x, y, z));
+                out.push('\n');
+            }
+            out.push_str("endloop\nendfacet\n");
+        }
+    }
+    out.push_str("endsolid cube\n");
+    out
+}
+
+#[test]
+#[ignore = "needs prusa-slicer installed"]
+fn prusaslicer_slices_a_cube_inside_the_printer() {
+    let spec = catalog::built_in()
+        .into_iter()
+        .find(|s| s.preparer_type == "prusaslicer")
+        .unwrap();
+    let preparer = CommandPreparer::new(spec).expect("prusa-slicer on PATH");
+    let dir = common::temp_dir("real-prusaslicer");
+    let stl = cube_stl(20.0);
+    let path = dir.join("cube.stl");
+    std::fs::write(&path, &stl).unwrap();
+    let request = Request {
+        inputs: vec![DesignInput {
+            name: "design".into(),
+            path,
+            digest: sha256(stl.as_bytes()),
+            media_type: catalog::STL.into(),
+        }],
+        machine: MachineProfile {
+            envelope: Envelope::from_size(250.0, 210.0, 220.0),
+            max_nozzle_temperature: Some(300.0),
+            max_bed_temperature: Some(110.0),
+            ..MachineProfile::default()
+        },
+        material_preset: Some("pla".into()),
+        settings: serde_json::json!({
+            "bed_shape": "0x0,250x0,250x210,0x210",
+            "nozzleDiameter": 0.4,
+            "layerHeight": 0.2,
+            "wallLoops": 2,
+            "temperature": 210,
+            "bed_temperature": 60,
+            "fill_density": "15%",
+        }),
+        work_dir: dir.join("work"),
+    };
+    let out = preparer.prepare(&request).unwrap();
+    let b = out.bounds.unwrap();
+    // The cube is centred on the bed; the skirt adds a few millimetres.
+    assert!(b.max.x - b.min.x >= 20.0 && b.max.x <= 250.0, "{b:?}");
+    assert!((b.max.z - 20.0).abs() < 0.5, "{b:?}");
+    assert!(out.estimates.duration_seconds > 60.0, "{:?}", out.estimates);
+    assert!(
+        out.preparer.version.starts_with("2."),
         "{}",
         out.preparer.version
     );
