@@ -1,0 +1,93 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "unconfirmed-start-is-unknown",
+  "title": "A start the Machine does not confirm makes the Job Unknown and is never sent again",
+  "requirements": [
+    "7.1: never sends a start operation twice for the same Attempt",
+    "1.5: uncertainty is explicit"
+  ],
+  "machine": {
+    "name": "printer-1",
+    "process": "fdm",
+    "unattended": true,
+    "fdmLimits": {
+      "maxNozzleTemperature": 260,
+      "maxBedTemperature": 100
+    },
+    "conditions": {
+      "BuildPlateClear": "True"
+    }
+  },
+  "agent": {
+    "startTimeoutSeconds": 30
+  },
+  "inputs": {
+    "mem://part.gcode": "M140 S60\nM109 S215\nG28\nG1 X10\n",
+    "mem://hot.gcode": "M109 S320\nG28\n"
+  },
+  "simulator": {
+    "attemptSeconds": 100,
+    "faults": [
+      {
+        "kind": "LoseContactOnStart",
+        "start": 1,
+        "forSeconds": 60
+      }
+    ]
+  },
+  "steps": [
+    {
+      "submit": {
+        "job": "bracket",
+        "input": "mem://part.gcode"
+      },
+      "expect": "accepted"
+    },
+    {
+      "advance": 5
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Unknown"
+        }
+      }
+    },
+    {
+      "advance": 40
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Unknown"
+        },
+        "physicalStarts": 1
+      }
+    },
+    {
+      "advance": 30
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Running"
+        }
+      }
+    },
+    {
+      "advance": 100
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Succeeded"
+        },
+        "physicalStarts": 1
+      }
+    }
+  ]
+}
