@@ -1,0 +1,614 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://terramold.com/conformance/v1alpha1/scenario.schema.json",
+  "title": "Agent conformance scenario",
+  "description": "One behaviour an Agent must show, driven against a simulated Machine (spec section 7.3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "requirements",
+    "machine",
+    "agent",
+    "simulator",
+    "inputs",
+    "steps"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "process",
+        "unattended",
+        "conditions"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "process": {
+          "enum": [
+            "fdm",
+            "laser",
+            "cnc",
+            "resin"
+          ]
+        },
+        "unattended": {
+          "type": "boolean"
+        },
+        "fdmLimits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxNozzleTemperature",
+            "maxBedTemperature"
+          ],
+          "properties": {
+            "maxNozzleTemperature": {
+              "type": "number"
+            },
+            "maxBedTemperature": {
+              "type": "number"
+            }
+          }
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ]
+          }
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startTimeoutSeconds"
+      ],
+      "properties": {
+        "startTimeoutSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "simulator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attemptSeconds",
+        "faults"
+      ],
+      "properties": {
+        "attemptSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "faults": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "start",
+                  "atFraction",
+                  "reason"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "FailAttempt"
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "atFraction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "start",
+                  "forSeconds"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "LoseContactOnStart"
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "forSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "start",
+                  "atFraction"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "Interrupt"
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "atFraction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Production inputs the Agent can read, by URI."
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "submit",
+              "expect"
+            ],
+            "properties": {
+              "submit": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "input"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "digestOf": {
+                    "type": "string",
+                    "description": "Declare the digest of this input instead; defaults to input."
+                  },
+                  "retry": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "maxAttempts",
+                      "retryOn"
+                    ],
+                    "properties": {
+                      "maxAttempts": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "retryOn": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "expect": {
+                "oneOf": [
+                  {
+                    "const": "accepted"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rejected"
+                    ],
+                    "properties": {
+                      "rejected": {
+                        "enum": [
+                          "LimitExceeded",
+                          "DigestMismatch",
+                          "InputNotFound",
+                          "DuplicateName"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "advance"
+            ],
+            "properties": {
+              "advance": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Seconds, in ticks of 5 seconds: the Machine advances, then the Agent reconciles."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reachable"
+            ],
+            "properties": {
+              "reachable": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "completeTask",
+              "expect"
+            ],
+            "properties": {
+              "completeTask": {
+                "type": "string",
+                "description": "An Operator finishes the open task of this type."
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pause",
+              "expect"
+            ],
+            "properties": {
+              "pause": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "by"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "by": {
+                    "enum": [
+                      "Requester",
+                      "Operator"
+                    ]
+                  }
+                }
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resume",
+              "expect"
+            ],
+            "properties": {
+              "resume": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "by"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "by": {
+                    "enum": [
+                      "Requester",
+                      "Operator"
+                    ]
+                  }
+                }
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cancel",
+              "expect"
+            ],
+            "properties": {
+              "cancel": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "by"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "by": {
+                    "enum": [
+                      "Requester",
+                      "Operator"
+                    ]
+                  }
+                }
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resolveInterruption",
+              "expect"
+            ],
+            "properties": {
+              "resolveInterruption": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "choice",
+                  "by"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "choice": {
+                    "enum": [
+                      "Resume",
+                      "Cancel",
+                      "Fail"
+                    ]
+                  },
+                  "by": {
+                    "enum": [
+                      "Requester",
+                      "Operator"
+                    ]
+                  }
+                }
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resolveUnknown",
+              "expect"
+            ],
+            "properties": {
+              "resolveUnknown": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "job",
+                  "resolution"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  },
+                  "resolution": {
+                    "enum": [
+                      "NoPhysicalEffect",
+                      "Succeeded",
+                      "Failed",
+                      "Cancelled"
+                    ]
+                  }
+                }
+              },
+              "expect": {
+                "enum": [
+                  "ok",
+                  "refused"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "job": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "phase"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      },
+                      "phase": {
+                        "enum": [
+                          "Pending",
+                          "Scheduled",
+                          "Starting",
+                          "Running",
+                          "Paused",
+                          "Unknown",
+                          "Succeeded",
+                          "Failed",
+                          "Cancelled"
+                        ]
+                      },
+                      "attempts": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "pauseSource": {
+                        "enum": [
+                          "Requester",
+                          "Operator",
+                          "Agent",
+                          "Machine"
+                        ]
+                      }
+                    }
+                  },
+                  "physicalStarts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "How many times the Machine began physical work."
+                  },
+                  "openTasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Types of the open OperatorTasks, in any order, exactly."
+                  },
+                  "conditions": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "enum": [
+                        "True",
+                        "False",
+                        "Unknown"
+                      ]
+                    }
+                  },
+                  "leaseHeld": {
+                    "type": "boolean"
+                  },
+                  "absent": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                    },
+                    "description": "Jobs the Agent must not hold."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

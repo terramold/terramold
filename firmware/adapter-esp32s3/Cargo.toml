@@ -1,0 +1,47 @@
+[package]
+name = "terramold-adapter-esp32s3"
+description = "Firmware of the Terramold adapter board (ESP32-S3)"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/terramold/terramold"
+authors = ["The Terramold Authors"]
+publish = false
+
+# Built for the ESP32-S3 with its own toolchain, so kept out of the
+# workspace of the agent.
+[workspace]
+
+[[bin]]
+name = "terramold-adapter"
+path = "src/main.rs"
+harness = false
+
+[dependencies]
+terramold-adapter = { path = "../../crates/adapter" }
+terramold-driver = { path = "../../crates/driver" }
+terramold-driver-serial = { path = "../../crates/driver-serial", default-features = false }
+terramold-model = { path = "../../crates/model" }
+esp-idf-svc = { version = "0.51", features = ["critical-section"] }
+embedded-svc = "0.28"
+log = "0.4"
+anyhow = "1"
+
+[build-dependencies]
+embuild = "0.33"
+
+[profile.release]
+opt-level = "s"
+debug = false
+
+[profile.dev]
+opt-level = "z"
+debug = true
+
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "espressif/mdns", version = "1.4" }
+
+[[package.metadata.esp-idf-sys.extra_components]]
+component_dirs = "components/terramold_usb"
+bindings_header = "components/terramold_usb/include/terramold_usb.h"
+bindings_module = "terramold_usb"

@@ -1,0 +1,70 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "supervised-needs-presence",
+  "title": "A Machine without unattended operation waits for a person",
+  "requirements": [
+    "6.6: OperatorPresent is a precondition when unattended operation is not allowed"
+  ],
+  "machine": {
+    "name": "printer-1",
+    "process": "fdm",
+    "unattended": false,
+    "fdmLimits": {
+      "maxNozzleTemperature": 260,
+      "maxBedTemperature": 100
+    },
+    "conditions": {
+      "BuildPlateClear": "True"
+    }
+  },
+  "agent": {
+    "startTimeoutSeconds": 30
+  },
+  "inputs": {
+    "mem://part.gcode": "M140 S60\nM109 S215\nG28\nG1 X10\n",
+    "mem://hot.gcode": "M109 S320\nG28\n"
+  },
+  "simulator": {
+    "attemptSeconds": 100,
+    "faults": []
+  },
+  "steps": [
+    {
+      "submit": {
+        "job": "bracket",
+        "input": "mem://part.gcode"
+      },
+      "expect": "accepted"
+    },
+    {
+      "advance": 20
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Scheduled"
+        },
+        "openTasks": [
+          "ConfirmPresence"
+        ],
+        "physicalStarts": 0
+      }
+    },
+    {
+      "completeTask": "ConfirmPresence",
+      "expect": "ok"
+    },
+    {
+      "advance": 10
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Running"
+        }
+      }
+    }
+  ]
+}

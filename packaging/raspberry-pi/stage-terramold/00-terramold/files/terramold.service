@@ -1,0 +1,24 @@
+[Unit]
+Description=Terramold agent
+Documentation=https://github.com/terramold/terramold
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=terramold
+Group=terramold
+Environment=HOME=/var/lib/terramold
+WorkingDirectory=/var/lib/terramold
+# Machines are found, not typed: add every machine on a USB port first.
+ExecStartPre=-/usr/local/bin/terramold discover --save
+ExecStart=/usr/local/bin/terramold serve
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/terramold
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

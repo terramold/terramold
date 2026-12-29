@@ -151,6 +151,7 @@ pub fn is_candidate(name: &str) -> bool {
 }
 
 /// Serial devices that may be machines, in name order.
+#[cfg(feature = "system-ports")]
 pub fn candidates() -> Vec<String> {
     let mut ports: Vec<String> = serialport::available_ports()
         .unwrap_or_default()

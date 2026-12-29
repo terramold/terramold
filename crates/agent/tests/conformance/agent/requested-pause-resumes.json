@@ -1,0 +1,82 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "requested-pause-resumes",
+  "title": "A Requester may pause and resume, and that is not an interruption",
+  "requirements": [
+    "ADR 0007",
+    "9.4: resume may end a pause a Requester asked for"
+  ],
+  "machine": {
+    "name": "printer-1",
+    "process": "fdm",
+    "unattended": true,
+    "fdmLimits": {
+      "maxNozzleTemperature": 260,
+      "maxBedTemperature": 100
+    },
+    "conditions": {
+      "BuildPlateClear": "True"
+    }
+  },
+  "agent": {
+    "startTimeoutSeconds": 30
+  },
+  "inputs": {
+    "mem://part.gcode": "M140 S60\nM109 S215\nG28\nG1 X10\n",
+    "mem://hot.gcode": "M109 S320\nG28\n"
+  },
+  "simulator": {
+    "attemptSeconds": 100,
+    "faults": []
+  },
+  "steps": [
+    {
+      "submit": {
+        "job": "bracket",
+        "input": "mem://part.gcode"
+      },
+      "expect": "accepted"
+    },
+    {
+      "advance": 20
+    },
+    {
+      "pause": {
+        "job": "bracket",
+        "by": "Requester"
+      },
+      "expect": "ok"
+    },
+    {
+      "advance": 5
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Paused",
+          "pauseSource": "Requester"
+        },
+        "openTasks": []
+      }
+    },
+    {
+      "resume": {
+        "job": "bracket",
+        "by": "Requester"
+      },
+      "expect": "ok"
+    },
+    {
+      "advance": 5
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Running"
+        }
+      }
+    }
+  ]
+}

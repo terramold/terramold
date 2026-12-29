@@ -1,0 +1,53 @@
+name: Firmware
+
+on:
+  pull_request:
+    paths:
+      - "firmware/**"
+      - "crates/adapter/**"
+      - "crates/driver/**"
+      - "crates/driver-serial/**"
+      - "crates/model/**"
+      - ".github/workflows/firmware.yml"
+  push:
+    branches: [main]
+    paths:
+      - "firmware/**"
+      - "crates/adapter/**"
+      - "crates/driver/**"
+      - "crates/driver-serial/**"
+      - "crates/model/**"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    name: Adapter board (ESP32-S3)
+    # ESP-IDF's clang needs libxml2.so.2, which Ubuntu 24.04 still ships.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: firmware/adapter-esp32s3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Host libraries
+        run: sudo apt-get update && sudo apt-get install -y libxml2 libudev-dev
+      - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
+        with:
+          default: true
+          buildtargets: esp32s3
+          ldproxy: true
+      - name: Build
+        run: cargo build --release
+      - name: Image
+        run: |
+          cargo install espflash --locked --version 4.0.1
+          espflash save-image --chip esp32s3 --merge \
+            target/xtensa-esp32s3-espidf/release/terramold-adapter terramold-adapter-esp32s3.bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adapter-esp32s3
+          path: firmware/adapter-esp32s3/terramold-adapter-esp32s3.bin

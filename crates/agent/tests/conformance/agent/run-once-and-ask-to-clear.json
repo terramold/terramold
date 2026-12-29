@@ -1,0 +1,71 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "run-once-and-ask-to-clear",
+  "title": "A Job runs once and asks for the plate to be cleared",
+  "requirements": [
+    "7.1: never sends a start operation twice for the same Attempt",
+    "4.1"
+  ],
+  "machine": {
+    "name": "printer-1",
+    "process": "fdm",
+    "unattended": true,
+    "fdmLimits": {
+      "maxNozzleTemperature": 260,
+      "maxBedTemperature": 100
+    },
+    "conditions": {
+      "BuildPlateClear": "True"
+    }
+  },
+  "agent": {
+    "startTimeoutSeconds": 30
+  },
+  "inputs": {
+    "mem://part.gcode": "M140 S60\nM109 S215\nG28\nG1 X10\n",
+    "mem://hot.gcode": "M109 S320\nG28\n"
+  },
+  "simulator": {
+    "attemptSeconds": 100,
+    "faults": []
+  },
+  "steps": [
+    {
+      "submit": {
+        "job": "bracket",
+        "input": "mem://part.gcode"
+      },
+      "expect": "accepted"
+    },
+    {
+      "advance": 5
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Running"
+        }
+      }
+    },
+    {
+      "advance": 110
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Succeeded",
+          "attempts": 1
+        },
+        "physicalStarts": 1,
+        "openTasks": [
+          "RemovePart"
+        ],
+        "conditions": {
+          "BuildPlateClear": "False"
+        }
+      }
+    }
+  ]
+}

@@ -300,6 +300,16 @@ pub enum Connection {
         #[serde(default = "default_seed")]
         seed: u64,
     },
+    /// A machine behind a Terramold adapter board on the local network.
+    Adapter {
+        /// The adapter's address, such as `terramold-7f3c.local`.
+        host: String,
+        /// Its HTTP port.
+        #[serde(default = "default_adapter_port")]
+        port: u16,
+        /// The key this computer claimed the adapter with.
+        key: String,
+    },
 }
 
 impl std::fmt::Debug for Connection {
@@ -321,6 +331,11 @@ impl std::fmt::Debug for Connection {
                 .debug_struct("Halot")
                 .field("host", host)
                 .field("extension", extension)
+                .finish_non_exhaustive(),
+            Connection::Adapter { host, port, .. } => f
+                .debug_struct("Adapter")
+                .field("host", host)
+                .field("port", port)
                 .finish_non_exhaustive(),
             Connection::Tcp { host, port } => f
                 .debug_struct("Tcp")
@@ -417,6 +432,10 @@ fn default_sdcp_extension() -> String {
 
 fn default_halot_extension() -> String {
     "cxdlpv4".into()
+}
+
+fn default_adapter_port() -> u16 {
+    80
 }
 
 fn default_tcp_port() -> u16 {

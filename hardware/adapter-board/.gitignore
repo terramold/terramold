@@ -1,0 +1,4 @@
+*.erc
+*.log
+*_sklib.py
+__pycache__/
