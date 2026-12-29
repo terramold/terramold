@@ -48,6 +48,13 @@ h1{font-size:22px;font-weight:600;margin:0 0 4px}
 .account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 20px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius)}
 .code{font:600 17px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
 .note{color:var(--muted);font-size:13px;margin:0}
+.switch{display:flex;align-items:center;gap:12px;margin:0 0 20px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer}
+.switch input{appearance:none;flex:none;width:40px;height:24px;margin:0;border-radius:12px;background:var(--line);position:relative;cursor:pointer;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked{background:var(--orange)}
+.switch input:checked::after{transform:translateX(16px)}
+.switch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.switch strong{display:block;font-weight:600}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -66,11 +73,12 @@ h1{font-size:22px;font-weight:600;margin:0 0 4px}
 <button role="tab" data-tab="tasks"></button>
 </nav>
 <main id="main"></main>
+<template id="remote-control"><label class="switch"><input type="checkbox" role="switch"><span><strong></strong><span class="note"></span></span></label></template>
 <script id="first" type="application/json">/*STATUS*/</script>
 <script>
 "use strict";
 const words = {
-  en: {workshop:"Workshop",overview:"Overview",machines:"Machines",batches:"Batches",tasks:"Tasks",
+  en: {remote:"Control from anywhere",remoteNote:"Pause, resume or cancel jobs from terramold.com while you are away. Starting new work always waits for someone at the machine.",workshop:"Workshop",overview:"Overview",machines:"Machines",batches:"Batches",tasks:"Tasks",
     lede:{overview:"Your machines on this computer and what they are making.",machines:"The machines this computer talks to.",batches:"Copies you asked for on terramold.com, as this computer makes them.",tasks:"Things only a person can do, like taking a part off a bed. The machine waits for you."},
     free:"Free machines",making:"Making now",under:"Batches under way",needs:"Needs you",of:(a,b)=>a+" of "+b,
     noMachines:"No machines yet. Choose Find machines, or plug a machine into this computer by USB.",noBatches:"No batches yet. Ask for copies of a project on terramold.com.",noTasks:"Nothing needs you.",
@@ -82,7 +90,7 @@ const words = {
     unreachable:"The Terramold agent is not answering. It starts again on its own in a moment.",
     states:{idle:"Free",busy:"Making",paused:"Paused",error:"Needs attention",offline:"Not connected",maintenance:"Maintenance",unknown:"Unknown",pending:"Waiting",running:"Making",succeeded:"Done",failed:"Failed",cancelled:"Canceled"},
     failedN:(n)=>n+" failed"},
-  pt: {workshop:"Oficina",overview:"Visão geral",machines:"Máquinas",batches:"Lotes",tasks:"Tarefas",
+  pt: {remote:"Controlar de qualquer lugar",remoteNote:"Pause, retome ou cancele trabalhos pelo terramold.com quando estiver longe. Começar um trabalho novo sempre espera alguém na máquina.",workshop:"Oficina",overview:"Visão geral",machines:"Máquinas",batches:"Lotes",tasks:"Tarefas",
     lede:{overview:"Suas máquinas neste computador e o que elas estão fazendo.",machines:"As máquinas com que este computador conversa.",batches:"Cópias que você pediu no terramold.com, enquanto este computador faz.",tasks:"Coisas que só uma pessoa faz, como tirar uma peça da mesa. A máquina espera por você."},
     free:"Máquinas livres",making:"Fazendo agora",under:"Lotes em andamento",needs:"Precisa de você",of:(a,b)=>a+" de "+b,
     noMachines:"Nenhuma máquina ainda. Escolha Procurar máquinas, ou ligue uma máquina neste computador pelo USB.",noBatches:"Nenhum lote ainda. Peça cópias de um projeto no terramold.com.",noTasks:"Nada precisa de você.",
@@ -94,7 +102,7 @@ const words = {
     unreachable:"O agente da Terramold não está respondendo. Ele volta sozinho em instantes.",
     states:{idle:"Livre",busy:"Fazendo",paused:"Pausada",error:"Precisa de atenção",offline:"Desconectada",maintenance:"Manutenção",unknown:"Desconhecido",pending:"Esperando",running:"Fazendo",succeeded:"Pronto",failed:"Falhou",cancelled:"Cancelado"},
     failedN:(n)=>n+(n===1?" falhou":" falharam")},
-  es: {workshop:"Taller",overview:"Resumen",machines:"Máquinas",batches:"Lotes",tasks:"Tareas",
+  es: {remote:"Controlar desde cualquier lugar",remoteNote:"Pausa, reanuda o cancela trabajos desde terramold.com cuando no estés. Empezar un trabajo nuevo siempre espera a alguien junto a la máquina.",workshop:"Taller",overview:"Resumen",machines:"Máquinas",batches:"Lotes",tasks:"Tareas",
     lede:{overview:"Tus máquinas en esta computadora y lo que están haciendo.",machines:"Las máquinas con las que habla esta computadora.",batches:"Copias que pediste en terramold.com, mientras esta computadora las hace.",tasks:"Cosas que solo una persona puede hacer, como quitar una pieza de la cama. La máquina te espera."},
     free:"Máquinas libres",making:"Haciendo ahora",under:"Lotes en curso",needs:"Te necesita",of:(a,b)=>a+" de "+b,
     noMachines:"Aún no hay máquinas. Elige Buscar máquinas o conecta una máquina a esta computadora por USB.",noBatches:"Aún no hay lotes. Pide copias de un proyecto en terramold.com.",noTasks:"Nada te necesita.",
@@ -106,7 +114,7 @@ const words = {
     unreachable:"El agente de Terramold no responde. Vuelve solo en un momento.",
     states:{idle:"Libre",busy:"Haciendo",paused:"En pausa",error:"Necesita atención",offline:"Desconectada",maintenance:"Mantenimiento",unknown:"Desconocido",pending:"Esperando",running:"Haciendo",succeeded:"Listo",failed:"Falló",cancelled:"Cancelado"},
     failedN:(n)=>n+(n===1?" falló":" fallaron")},
-  fr: {workshop:"Atelier",overview:"Vue d'ensemble",machines:"Machines",batches:"Lots",tasks:"Tâches",
+  fr: {remote:"Piloter de partout",remoteNote:"Mettez en pause, reprenez ou annulez des travaux depuis terramold.com quand vous êtes loin. Lancer un nouveau travail attend toujours quelqu'un près de la machine.",workshop:"Atelier",overview:"Vue d'ensemble",machines:"Machines",batches:"Lots",tasks:"Tâches",
     lede:{overview:"Vos machines sur cet ordinateur et ce qu'elles fabriquent.",machines:"Les machines auxquelles parle cet ordinateur.",batches:"Les copies demandées sur terramold.com, pendant que cet ordinateur les fabrique.",tasks:"Ce que seule une personne peut faire, comme retirer une pièce du plateau. La machine vous attend."},
     free:"Machines libres",making:"En fabrication",under:"Lots en cours",needs:"Vous attend",of:(a,b)=>a+" sur "+b,
     noMachines:"Aucune machine pour l'instant. Choisissez Chercher des machines ou branchez une machine en USB.",noBatches:"Aucun lot pour l'instant. Demandez des copies d'un projet sur terramold.com.",noTasks:"Rien ne vous attend.",
@@ -118,7 +126,7 @@ const words = {
     unreachable:"L'agent Terramold ne répond pas. Il redémarre tout seul dans un instant.",
     states:{idle:"Libre",busy:"En fabrication",paused:"En pause",error:"À vérifier",offline:"Déconnectée",maintenance:"Maintenance",unknown:"Inconnu",pending:"En attente",running:"En fabrication",succeeded:"Terminé",failed:"Échoué",cancelled:"Annulé"},
     failedN:(n)=>n+(n===1?" échouée":" échouées")},
-  de: {workshop:"Werkstatt",overview:"Überblick",machines:"Maschinen",batches:"Serien",tasks:"Aufgaben",
+  de: {remote:"Von überall steuern",remoteNote:"Aufträge über terramold.com pausieren, fortsetzen oder abbrechen, wenn Sie unterwegs sind. Neue Arbeit startet erst, wenn jemand an der Maschine ist.",workshop:"Werkstatt",overview:"Überblick",machines:"Maschinen",batches:"Serien",tasks:"Aufgaben",
     lede:{overview:"Ihre Maschinen an diesem Computer und was sie gerade fertigen.",machines:"Die Maschinen, mit denen dieser Computer spricht.",batches:"Kopien, die Sie auf terramold.com angefordert haben, während dieser Computer sie fertigt.",tasks:"Was nur ein Mensch tun kann, etwa ein Teil vom Druckbett nehmen. Die Maschine wartet auf Sie."},
     free:"Freie Maschinen",making:"Gerade in Arbeit",under:"Laufende Serien",needs:"Braucht Sie",of:(a,b)=>a+" von "+b,
     noMachines:"Noch keine Maschinen. Wählen Sie Maschinen suchen oder schließen Sie eine Maschine per USB an.",noBatches:"Noch keine Serien. Fordern Sie auf terramold.com Kopien eines Projekts an.",noTasks:"Nichts wartet auf Sie.",
@@ -130,7 +138,7 @@ const words = {
     unreachable:"Der Terramold-Agent antwortet nicht. Er startet gleich von selbst neu.",
     states:{idle:"Frei",busy:"In Arbeit",paused:"Pausiert",error:"Braucht Aufmerksamkeit",offline:"Nicht verbunden",maintenance:"Wartung",unknown:"Unbekannt",pending:"Wartet",running:"In Arbeit",succeeded:"Fertig",failed:"Fehlgeschlagen",cancelled:"Abgebrochen"},
     failedN:(n)=>n+" fehlgeschlagen"},
-  zh: {workshop:"工坊",overview:"概览",machines:"机器",batches:"批次",tasks:"任务",
+  zh: {remote:"随时随地控制",remoteNote:"不在时也能通过 terramold.com 暂停、继续或取消工作。开始新工作总要等有人在机器旁。",workshop:"工坊",overview:"概览",machines:"机器",batches:"批次",tasks:"任务",
     lede:{overview:"这台电脑上的机器以及它们正在制作的东西。",machines:"这台电脑连接的机器。",batches:"你在 terramold.com 上要求的副本，由这台电脑制作。",tasks:"只有人能做的事，比如从打印床上取下零件。机器会等你。"},
     free:"空闲机器",making:"正在制作",under:"进行中的批次",needs:"需要你",of:(a,b)=>a+" / "+b,
     noMachines:"还没有机器。选择“查找机器”，或用 USB 把机器接到这台电脑。",noBatches:"还没有批次。在 terramold.com 上为项目要求副本。",noTasks:"没有需要你处理的事。",
@@ -142,7 +150,7 @@ const words = {
     unreachable:"Terramold 代理没有响应。它很快会自行重启。",
     states:{idle:"空闲",busy:"制作中",paused:"已暂停",error:"需要注意",offline:"未连接",maintenance:"维护",unknown:"未知",pending:"等待中",running:"制作中",succeeded:"完成",failed:"失败",cancelled:"已取消"},
     failedN:(n)=>n+" 个失败"},
-  ja: {workshop:"ワークショップ",overview:"概要",machines:"マシン",batches:"バッチ",tasks:"タスク",
+  ja: {remote:"どこからでも操作",remoteNote:"外出中でも terramold.com から作業を一時停止・再開・キャンセルできます。新しい作業の開始は、必ずマシンのそばに人がいるときです。",workshop:"ワークショップ",overview:"概要",machines:"マシン",batches:"バッチ",tasks:"タスク",
     lede:{overview:"このコンピューターのマシンと、作っているもの。",machines:"このコンピューターがつながっているマシン。",batches:"terramold.com で頼んだコピーを、このコンピューターが作っています。",tasks:"ベッドから部品を外すなど、人にしかできないこと。マシンはあなたを待ちます。"},
     free:"空いているマシン",making:"製作中",under:"進行中のバッチ",needs:"あなたが必要",of:(a,b)=>a+" / "+b,
     noMachines:"まだマシンがありません。「マシンを探す」を選ぶか、USB でマシンをつないでください。",noBatches:"まだバッチがありません。terramold.com でプロジェクトのコピーを頼んでください。",noTasks:"あなたが必要なことはありません。",
@@ -154,7 +162,7 @@ const words = {
     unreachable:"Terramold エージェントが応答していません。まもなく自動で再起動します。",
     states:{idle:"空き",busy:"製作中",paused:"一時停止",error:"確認が必要",offline:"未接続",maintenance:"メンテナンス",unknown:"不明",pending:"待機中",running:"製作中",succeeded:"完了",failed:"失敗",cancelled:"キャンセル"},
     failedN:(n)=>n+" 件失敗"},
-  ko: {workshop:"작업실",overview:"개요",machines:"기계",batches:"배치",tasks:"작업",
+  ko: {remote:"어디서나 제어",remoteNote:"자리를 비워도 terramold.com에서 작업을 일시 정지, 재개, 취소할 수 있습니다. 새 작업 시작은 항상 기계 옆에 사람이 있을 때만 합니다.",workshop:"작업실",overview:"개요",machines:"기계",batches:"배치",tasks:"작업",
     lede:{overview:"이 컴퓨터의 기계와 지금 만들고 있는 것.",machines:"이 컴퓨터와 연결된 기계.",batches:"terramold.com에서 요청한 사본을 이 컴퓨터가 만들고 있습니다.",tasks:"베드에서 부품을 떼어 내는 것처럼 사람만 할 수 있는 일. 기계가 기다립니다."},
     free:"쉬는 기계",making:"지금 만드는 중",under:"진행 중인 배치",needs:"확인 필요",of:(a,b)=>a+" / "+b,
     noMachines:"아직 기계가 없습니다. 기계 찾기를 고르거나 USB로 기계를 연결하세요.",noBatches:"아직 배치가 없습니다. terramold.com에서 프로젝트 사본을 요청하세요.",noTasks:"확인할 일이 없습니다.",
@@ -191,6 +199,21 @@ function account() {
   return el("div", {class: "account"},
     el("button", {class: "button primary", type: "button", onclick: pair}, t.connect),
     el("p", {class: "note"}, a.state === "failed" ? a.message : t.unpaired));
+}
+function remoteSwitch() {
+  const a = (status && status.account) || {};
+  if (a.state !== "paired") return null;
+  const node = document.getElementById("remote-control").content.firstElementChild.cloneNode(true);
+  const input = node.querySelector("input");
+  input.checked = !!status.remote_control;
+  node.querySelector("strong").textContent = t.remote;
+  node.querySelector(".note").textContent = t.remoteNote;
+  input.addEventListener("change", () => {
+    input.disabled = true;
+    fetch("/api/remote-control", {method: "POST", headers: {"X-Terramold": "1", "Content-Type": "application/json"}, body: JSON.stringify({allowed: input.checked})})
+      .then(refresh, refresh);
+  });
+  return node;
 }
 function machineRows(list) {
   if (!list.length) return el("p", {class: "empty"}, t.noMachines);
@@ -239,6 +262,8 @@ function render() {
   const open = batches.filter((b) => ["pending", "running", "paused"].includes(b.phase));
   if (tab === "overview") {
     main.append(account());
+    const remote = remoteSwitch();
+    if (remote) main.append(remote);
     const free = machines.filter((m) => machineState(m) === "idle").length;
     main.append(el("ul", {class: "stats"},
       el("li", {}, el("span", {}, t.free), el("strong", {}, t.of(free, machines.length))),
