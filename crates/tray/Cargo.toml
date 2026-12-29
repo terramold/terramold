@@ -1,6 +1,6 @@
 [package]
 name = "terramold-tray"
-description = "The Terramold menu bar app: shows the agent's machines and pairs the computer without a terminal"
+description = "The Terramold app: a window and tray icon for the agent's machines, batches and tasks, with no terminal"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,9 +17,10 @@ serde.workspace = true
 serde_json.workspace = true
 ureq = { version = "3.5.2", default-features = false }
 
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 tao = "0.37.3"
 tray-icon = "0.24.2"
+wry = "0.57.4"
 
 [lints]
 workspace = true

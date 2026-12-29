@@ -39,6 +39,8 @@ pub enum Entry {
 pub struct Strings {
     /// Shown when the console does not answer.
     pub not_running: &'static str,
+    /// Shown in the window while the agent starts.
+    pub starting: &'static str,
     /// Starts the agent.
     pub start_agent: &'static str,
     /// Shown before pairing.
@@ -65,6 +67,7 @@ pub struct Strings {
 
 const ENGLISH: Strings = Strings {
     not_running: "The agent is not running",
+    starting: "Starting Terramold…",
     start_agent: "Start the agent",
     unpaired: "Not connected to an account",
     pair: "Connect to my account…",
@@ -80,6 +83,7 @@ const ENGLISH: Strings = Strings {
 
 const PORTUGUESE: Strings = Strings {
     not_running: "O agente não está rodando",
+    starting: "Iniciando o Terramold…",
     start_agent: "Iniciar o agente",
     unpaired: "Não ligado a uma conta",
     pair: "Ligar à minha conta…",

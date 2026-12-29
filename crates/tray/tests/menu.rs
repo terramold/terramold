@@ -145,3 +145,10 @@ fn unknown_languages_fall_back_to_english() {
     assert_eq!(Strings::for_locale("ja-JP").quit, "Quit Terramold");
     assert_eq!(Strings::for_locale("").quit, "Quit Terramold");
 }
+
+#[test]
+fn every_language_says_the_agent_is_starting() {
+    for lang in ["en_US", "pt_BR"] {
+        assert!(!Strings::for_locale(lang).starting.is_empty());
+    }
+}
