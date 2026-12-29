@@ -2765,7 +2765,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-adapter"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hex",
  "serde_json",
@@ -2777,7 +2777,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-agent"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2788,7 +2788,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-batch"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2797,7 +2797,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "terramold-model",
  "thiserror 2.0.21",
@@ -2805,7 +2805,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-adapter"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-adapter",
@@ -2818,7 +2818,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-anycubic"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "terramold-driver",
  "terramold-model",
@@ -2827,7 +2827,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-bambu"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hex",
  "md-5",
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-chitu"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "terramold-driver",
  "terramold-driver-http",
@@ -2856,7 +2856,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-duet"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2866,7 +2866,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-flashforge"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-formlabs"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-driver",
@@ -2887,7 +2887,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-halot"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "base64 0.22.1",
  "des",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-http"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "md-5",
  "serde_json",
@@ -2913,7 +2913,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-moonraker"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2924,7 +2924,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-octoprint"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2935,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-prusalink"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2946,7 +2946,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-sdcp"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hex",
  "md-5",
@@ -2962,7 +2962,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-serial"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serialport",
  "terramold-agent",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-sim"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "terramold-driver",
  "terramold-model",
@@ -2980,7 +2980,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-mcp"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2993,7 +2993,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-model"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "hex",
  "serde",
@@ -3004,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-prepare"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "flate2",
  "serde",
@@ -3018,7 +3018,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-service"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "getrandom 0.2.17",
  "mdns-sd",
@@ -3052,7 +3052,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-tray"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
  "serde_json",
