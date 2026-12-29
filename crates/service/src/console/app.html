@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terramold</title>
+<style>
+:root{color-scheme:light dark;--ink:#141414;--muted:#6b6b6b;--line:#e6e6e6;--soft:#f6f6f6;--bg:#fff;--orange:#ff5a1f;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--radius:10px}
+@media (prefers-color-scheme:dark){:root{--ink:#f2f2f2;--muted:#a3a3a3;--line:#2e2e2e;--soft:#1c1c1c;--bg:#121212}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Ubuntu,sans-serif}
+header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--bg);border-bottom:1px solid var(--line)}
+.mark{width:22px;height:22px;flex:none}
+.brand{font-weight:600;font-size:15px}
+.computer{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+nav{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line)}
+nav button{all:unset;cursor:pointer;padding:12px 10px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--orange)}
+nav button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:4px}
+main{max-width:960px;margin:0 auto;padding:24px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.lede{color:var(--muted);margin:0 0 20px}
+.button{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
+.button:hover{background:var(--soft)}
+.primary{background:var(--orange);border-color:var(--orange);color:#fff}
+.primary:hover{background:#ec4e15}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 24px;padding:0;list-style:none}
+.stats li{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.stats span{display:block;color:var(--muted);font-size:13px}
+.stats strong{font-size:24px;font-weight:600}
+.panel{border:1px solid var(--line);border-radius:var(--radius);margin:0 0 20px}
+.panel h2{font-size:15px;font-weight:600;margin:0;padding:14px 16px;border-bottom:1px solid var(--line)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 16px}
+.rows li+li{border-top:1px solid var(--line)}
+.name{font-weight:600}
+.sub{color:var(--muted);font-size:13px}
+.state{justify-self:end;font-size:13px;font-weight:500;white-space:nowrap}
+.state::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted)}
+.idle::before,.succeeded::before{background:var(--ok)}
+.busy::before,.running::before{background:var(--orange)}
+.paused::before,.pending::before{background:var(--warn)}
+.error::before,.failed::before{background:var(--bad)}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange)}
+.empty{padding:16px;color:var(--muted);margin:0}
+.account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 20px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius)}
+.code{font:600 17px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
+.note{color:var(--muted);font-size:13px;margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><clipPath id="disc"><circle cx="20" cy="20" r="16"/></clipPath><path clip-path="url(#disc)" fill="#ff5a1f" fill-rule="evenodd" d="M0 0h40v40H0zM0 12h40v3.5H21.75V40h-3.5V15.5H0z"/></svg>
+<span class="brand">Terramold</span><span class="computer" id="computer"></span>
+<span class="spacer"></span>
+<button class="button" id="find" type="button" hidden></button>
+<a class="button" id="site" href="https://terramold.com/workshop" target="_blank" rel="noopener"></a>
+</header>
+<nav role="tablist">
+<button role="tab" data-tab="overview"></button>
+<button role="tab" data-tab="machines"></button>
+<button role="tab" data-tab="batches"></button>
+<button role="tab" data-tab="tasks"></button>
+</nav>
+<main id="main"></main>
+<script id="first" type="application/json">/*STATUS*/</script>
+<script>
+"use strict";
+const words = {
+  en: {workshop:"Workshop",overview:"Overview",machines:"Machines",batches:"Batches",tasks:"Tasks",
+    lede:{overview:"Your machines on this computer and what they are making.",machines:"The machines this computer talks to.",batches:"Copies you asked for on terramold.com, as this computer makes them.",tasks:"Things only a person can do, like taking a part off a bed. The machine waits for you."},
+    free:"Free machines",making:"Making now",under:"Batches under way",needs:"Needs you",of:(a,b)=>a+" of "+b,
+    noMachines:"No machines yet. Choose Find machines, or plug a machine into this computer by USB.",noBatches:"No batches yet. Ask for copies of a project on terramold.com.",noTasks:"Nothing needs you.",
+    find:"Find machines",finding:"Looking for machines…",site:"Open on terramold.com",
+    connect:"Connect to your account",connected:"Connected to your Terramold account. Work you send from terramold.com comes here.",
+    pairing:(c)=>"Type "+c+" at terramold.com/ligar to connect this computer, or confirm in the browser that opened.",
+    unpaired:"This computer only watches its machines until you connect it to your account.",
+    markOnSite:"Mark it done on terramold.com when it is done.",orders:"Network orders and workshop settings are on terramold.com.",
+    unreachable:"The Terramold agent is not answering. It starts again on its own in a moment.",
+    states:{idle:"Free",busy:"Making",paused:"Paused",error:"Needs attention",offline:"Not connected",maintenance:"Maintenance",unknown:"Unknown",pending:"Waiting",running:"Making",succeeded:"Done",failed:"Failed",cancelled:"Canceled"},
+    failedN:(n)=>n+" failed"},
+  pt: {workshop:"Oficina",overview:"Visão geral",machines:"Máquinas",batches:"Lotes",tasks:"Tarefas",
+    lede:{overview:"Suas máquinas neste computador e o que elas estão fazendo.",machines:"As máquinas com que este computador conversa.",batches:"Cópias que você pediu no terramold.com, enquanto este computador faz.",tasks:"Coisas que só uma pessoa faz, como tirar uma peça da mesa. A máquina espera por você."},
+    free:"Máquinas livres",making:"Fazendo agora",under:"Lotes em andamento",needs:"Precisa de você",of:(a,b)=>a+" de "+b,
+    noMachines:"Nenhuma máquina ainda. Escolha Procurar máquinas, ou ligue uma máquina neste computador pelo USB.",noBatches:"Nenhum lote ainda. Peça cópias de um projeto no terramold.com.",noTasks:"Nada precisa de você.",
+    find:"Procurar máquinas",finding:"Procurando máquinas…",site:"Abrir no terramold.com",
+    connect:"Ligar à minha conta",connected:"Ligado à sua conta Terramold. O que você manda fazer pelo terramold.com chega aqui.",
+    pairing:(c)=>"Digite "+c+" em terramold.com/ligar para ligar este computador, ou confirme no navegador que abriu.",
+    unpaired:"Este computador só acompanha as máquinas até você ligá-lo à sua conta.",
+    markOnSite:"Marque como feita no terramold.com quando terminar.",orders:"Pedidos da rede e ajustes da oficina ficam no terramold.com.",
+    unreachable:"O agente da Terramold não está respondendo. Ele volta sozinho em instantes.",
+    states:{idle:"Livre",busy:"Fazendo",paused:"Pausada",error:"Precisa de atenção",offline:"Desconectada",maintenance:"Manutenção",unknown:"Desconhecido",pending:"Esperando",running:"Fazendo",succeeded:"Pronto",failed:"Falhou",cancelled:"Cancelado"},
+    failedN:(n)=>n+(n===1?" falhou":" falharam")},
+  es: {workshop:"Taller",overview:"Resumen",machines:"Máquinas",batches:"Lotes",tasks:"Tareas",
+    lede:{overview:"Tus máquinas en esta computadora y lo que están haciendo.",machines:"Las máquinas con las que habla esta computadora.",batches:"Copias que pediste en terramold.com, mientras esta computadora las hace.",tasks:"Cosas que solo una persona puede hacer, como quitar una pieza de la cama. La máquina te espera."},
+    free:"Máquinas libres",making:"Haciendo ahora",under:"Lotes en curso",needs:"Te necesita",of:(a,b)=>a+" de "+b,
+    noMachines:"Aún no hay máquinas. Elige Buscar máquinas o conecta una máquina a esta computadora por USB.",noBatches:"Aún no hay lotes. Pide copias de un proyecto en terramold.com.",noTasks:"Nada te necesita.",
+    find:"Buscar máquinas",finding:"Buscando máquinas…",site:"Abrir en terramold.com",
+    connect:"Vincular a mi cuenta",connected:"Vinculada a tu cuenta de Terramold. Lo que envíes desde terramold.com llega aquí.",
+    pairing:(c)=>"Escribe "+c+" en terramold.com/ligar para vincular esta computadora, o confirma en el navegador que se abrió.",
+    unpaired:"Esta computadora solo observa sus máquinas hasta que la vincules a tu cuenta.",
+    markOnSite:"Márcala como hecha en terramold.com cuando termines.",orders:"Los pedidos de la red y los ajustes del taller están en terramold.com.",
+    unreachable:"El agente de Terramold no responde. Vuelve solo en un momento.",
+    states:{idle:"Libre",busy:"Haciendo",paused:"En pausa",error:"Necesita atención",offline:"Desconectada",maintenance:"Mantenimiento",unknown:"Desconocido",pending:"Esperando",running:"Haciendo",succeeded:"Listo",failed:"Falló",cancelled:"Cancelado"},
+    failedN:(n)=>n+(n===1?" falló":" fallaron")},
+  fr: {workshop:"Atelier",overview:"Vue d'ensemble",machines:"Machines",batches:"Lots",tasks:"Tâches",
+    lede:{overview:"Vos machines sur cet ordinateur et ce qu'elles fabriquent.",machines:"Les machines auxquelles parle cet ordinateur.",batches:"Les copies demandées sur terramold.com, pendant que cet ordinateur les fabrique.",tasks:"Ce que seule une personne peut faire, comme retirer une pièce du plateau. La machine vous attend."},
+    free:"Machines libres",making:"En fabrication",under:"Lots en cours",needs:"Vous attend",of:(a,b)=>a+" sur "+b,
+    noMachines:"Aucune machine pour l'instant. Choisissez Chercher des machines ou branchez une machine en USB.",noBatches:"Aucun lot pour l'instant. Demandez des copies d'un projet sur terramold.com.",noTasks:"Rien ne vous attend.",
+    find:"Chercher des machines",finding:"Recherche des machines…",site:"Ouvrir sur terramold.com",
+    connect:"Associer à mon compte",connected:"Associé à votre compte Terramold. Ce que vous envoyez depuis terramold.com arrive ici.",
+    pairing:(c)=>"Saisissez "+c+" sur terramold.com/ligar pour associer cet ordinateur, ou confirmez dans le navigateur ouvert.",
+    unpaired:"Cet ordinateur surveille seulement ses machines jusqu'à ce que vous l'associiez à votre compte.",
+    markOnSite:"Marquez-la comme faite sur terramold.com une fois terminée.",orders:"Les commandes du réseau et les réglages de l'atelier sont sur terramold.com.",
+    unreachable:"L'agent Terramold ne répond pas. Il redémarre tout seul dans un instant.",
+    states:{idle:"Libre",busy:"En fabrication",paused:"En pause",error:"À vérifier",offline:"Déconnectée",maintenance:"Maintenance",unknown:"Inconnu",pending:"En attente",running:"En fabrication",succeeded:"Terminé",failed:"Échoué",cancelled:"Annulé"},
+    failedN:(n)=>n+(n===1?" échouée":" échouées")},
+  de: {workshop:"Werkstatt",overview:"Überblick",machines:"Maschinen",batches:"Serien",tasks:"Aufgaben",
+    lede:{overview:"Ihre Maschinen an diesem Computer und was sie gerade fertigen.",machines:"Die Maschinen, mit denen dieser Computer spricht.",batches:"Kopien, die Sie auf terramold.com angefordert haben, während dieser Computer sie fertigt.",tasks:"Was nur ein Mensch tun kann, etwa ein Teil vom Druckbett nehmen. Die Maschine wartet auf Sie."},
+    free:"Freie Maschinen",making:"Gerade in Arbeit",under:"Laufende Serien",needs:"Braucht Sie",of:(a,b)=>a+" von "+b,
+    noMachines:"Noch keine Maschinen. Wählen Sie Maschinen suchen oder schließen Sie eine Maschine per USB an.",noBatches:"Noch keine Serien. Fordern Sie auf terramold.com Kopien eines Projekts an.",noTasks:"Nichts wartet auf Sie.",
+    find:"Maschinen suchen",finding:"Suche Maschinen…",site:"Auf terramold.com öffnen",
+    connect:"Mit meinem Konto verbinden",connected:"Mit Ihrem Terramold-Konto verbunden. Was Sie über terramold.com senden, kommt hier an.",
+    pairing:(c)=>"Geben Sie "+c+" auf terramold.com/ligar ein oder bestätigen Sie im geöffneten Browser.",
+    unpaired:"Dieser Computer beobachtet nur seine Maschinen, bis Sie ihn mit Ihrem Konto verbinden.",
+    markOnSite:"Markieren Sie sie auf terramold.com als erledigt, wenn sie fertig ist.",orders:"Netzwerkaufträge und Werkstatteinstellungen sind auf terramold.com.",
+    unreachable:"Der Terramold-Agent antwortet nicht. Er startet gleich von selbst neu.",
+    states:{idle:"Frei",busy:"In Arbeit",paused:"Pausiert",error:"Braucht Aufmerksamkeit",offline:"Nicht verbunden",maintenance:"Wartung",unknown:"Unbekannt",pending:"Wartet",running:"In Arbeit",succeeded:"Fertig",failed:"Fehlgeschlagen",cancelled:"Abgebrochen"},
+    failedN:(n)=>n+" fehlgeschlagen"},
+  zh: {workshop:"工坊",overview:"概览",machines:"机器",batches:"批次",tasks:"任务",
+    lede:{overview:"这台电脑上的机器以及它们正在制作的东西。",machines:"这台电脑连接的机器。",batches:"你在 terramold.com 上要求的副本，由这台电脑制作。",tasks:"只有人能做的事，比如从打印床上取下零件。机器会等你。"},
+    free:"空闲机器",making:"正在制作",under:"进行中的批次",needs:"需要你",of:(a,b)=>a+" / "+b,
+    noMachines:"还没有机器。选择“查找机器”，或用 USB 把机器接到这台电脑。",noBatches:"还没有批次。在 terramold.com 上为项目要求副本。",noTasks:"没有需要你处理的事。",
+    find:"查找机器",finding:"正在查找机器…",site:"在 terramold.com 打开",
+    connect:"连接到我的账户",connected:"已连接到你的 Terramold 账户。你从 terramold.com 发送的工作会到这里。",
+    pairing:(c)=>"在 terramold.com/ligar 输入 "+c+" 来连接这台电脑，或在已打开的浏览器中确认。",
+    unpaired:"在你把这台电脑连接到账户之前，它只监视自己的机器。",
+    markOnSite:"完成后在 terramold.com 上标记为已完成。",orders:"网络订单和工坊设置在 terramold.com 上。",
+    unreachable:"Terramold 代理没有响应。它很快会自行重启。",
+    states:{idle:"空闲",busy:"制作中",paused:"已暂停",error:"需要注意",offline:"未连接",maintenance:"维护",unknown:"未知",pending:"等待中",running:"制作中",succeeded:"完成",failed:"失败",cancelled:"已取消"},
+    failedN:(n)=>n+" 个失败"},
+  ja: {workshop:"ワークショップ",overview:"概要",machines:"マシン",batches:"バッチ",tasks:"タスク",
+    lede:{overview:"このコンピューターのマシンと、作っているもの。",machines:"このコンピューターがつながっているマシン。",batches:"terramold.com で頼んだコピーを、このコンピューターが作っています。",tasks:"ベッドから部品を外すなど、人にしかできないこと。マシンはあなたを待ちます。"},
+    free:"空いているマシン",making:"製作中",under:"進行中のバッチ",needs:"あなたが必要",of:(a,b)=>a+" / "+b,
+    noMachines:"まだマシンがありません。「マシンを探す」を選ぶか、USB でマシンをつないでください。",noBatches:"まだバッチがありません。terramold.com でプロジェクトのコピーを頼んでください。",noTasks:"あなたが必要なことはありません。",
+    find:"マシンを探す",finding:"マシンを探しています…",site:"terramold.com で開く",
+    connect:"アカウントにつなぐ",connected:"Terramold アカウントにつながっています。terramold.com から送った作業はここに届きます。",
+    pairing:(c)=>"terramold.com/ligar で "+c+" を入力するか、開いたブラウザで確認してください。",
+    unpaired:"アカウントにつなぐまで、このコンピューターはマシンを見守るだけです。",
+    markOnSite:"終わったら terramold.com で完了にしてください。",orders:"ネットワークの注文とワークショップの設定は terramold.com にあります。",
+    unreachable:"Terramold エージェントが応答していません。まもなく自動で再起動します。",
+    states:{idle:"空き",busy:"製作中",paused:"一時停止",error:"確認が必要",offline:"未接続",maintenance:"メンテナンス",unknown:"不明",pending:"待機中",running:"製作中",succeeded:"完了",failed:"失敗",cancelled:"キャンセル"},
+    failedN:(n)=>n+" 件失敗"},
+  ko: {workshop:"작업실",overview:"개요",machines:"기계",batches:"배치",tasks:"작업",
+    lede:{overview:"이 컴퓨터의 기계와 지금 만들고 있는 것.",machines:"이 컴퓨터와 연결된 기계.",batches:"terramold.com에서 요청한 사본을 이 컴퓨터가 만들고 있습니다.",tasks:"베드에서 부품을 떼어 내는 것처럼 사람만 할 수 있는 일. 기계가 기다립니다."},
+    free:"쉬는 기계",making:"지금 만드는 중",under:"진행 중인 배치",needs:"확인 필요",of:(a,b)=>a+" / "+b,
+    noMachines:"아직 기계가 없습니다. 기계 찾기를 고르거나 USB로 기계를 연결하세요.",noBatches:"아직 배치가 없습니다. terramold.com에서 프로젝트 사본을 요청하세요.",noTasks:"확인할 일이 없습니다.",
+    find:"기계 찾기",finding:"기계를 찾는 중…",site:"terramold.com에서 열기",
+    connect:"내 계정에 연결",connected:"Terramold 계정에 연결되었습니다. terramold.com에서 보낸 작업이 여기로 옵니다.",
+    pairing:(c)=>"terramold.com/ligar에서 "+c+"를 입력하거나 열린 브라우저에서 확인하세요.",
+    unpaired:"계정에 연결하기 전까지 이 컴퓨터는 기계를 지켜보기만 합니다.",
+    markOnSite:"끝나면 terramold.com에서 완료로 표시하세요.",orders:"네트워크 주문과 작업실 설정은 terramold.com에 있습니다.",
+    unreachable:"Terramold 에이전트가 응답하지 않습니다. 곧 저절로 다시 시작됩니다.",
+    states:{idle:"쉬는 중",busy:"만드는 중",paused:"일시 정지",error:"확인 필요",offline:"연결 안 됨",maintenance:"점검",unknown:"알 수 없음",pending:"대기 중",running:"만드는 중",succeeded:"완료",failed:"실패",cancelled:"취소됨"},
+    failedN:(n)=>n+"개 실패"}
+};
+const lang = (navigator.language || "en").toLowerCase();
+const t = words[lang.slice(0, 2)] || words.en;
+document.documentElement.lang = t === words.en ? "en" : lang;
+const app = !!(window.ipc && window.ipc.postMessage);
+let status = null, tab = (location.hash || "#overview").slice(1), unreachable = false;
+
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid);
+  return node;
+}
+const stateWord = (s) => t.states[s] || s;
+const machineState = (m) => (m.connected ? m.phase.toLowerCase() : "offline");
+
+function account() {
+  const a = (status && status.account) || {state: "unpaired"};
+  if (a.state === "paired") return el("p", {class: "account"}, t.connected);
+  if (a.state === "pairing") return el("p", {class: "account"}, t.pairing(a.code), " ", el("a", {class: "button", href: a.url, target: "_blank", rel: "noopener"}, "terramold.com/ligar"));
+  return el("div", {class: "account"},
+    el("button", {class: "button primary", type: "button", onclick: pair}, t.connect),
+    el("p", {class: "note"}, a.state === "failed" ? a.message : t.unpaired));
+}
+function machineRows(list) {
+  if (!list.length) return el("p", {class: "empty"}, t.noMachines);
+  return el("ul", {class: "rows"}, list.map((m) => {
+    const job = (status.jobs || []).find((j) => j.machine === m.name);
+    const s = machineState(m);
+    return el("li", {},
+      el("span", {class: "name"}, m.name),
+      el("span", {class: "state " + s}, stateWord(s)),
+      el("span", {class: "sub"}, job ? job.title + " · " + Math.round(job.progress) + "%" : m.firmware),
+      m.message ? el("span", {class: "sub", style: "grid-column:1/-1"}, m.message) : null,
+      job ? el("span", {class: "bar"}, el("i", {style: "width:" + Math.max(0, Math.min(100, job.progress)) + "%"})) : null);
+  }));
+}
+function batchRows(list) {
+  if (!list.length) return el("p", {class: "empty"}, t.noBatches);
+  return el("ul", {class: "rows"}, list.map((b) => el("li", {},
+    el("span", {class: "name"}, b.title),
+    el("span", {class: "state " + b.phase}, stateWord(b.phase)),
+    el("span", {class: "sub"}, t.of(b.made, b.requested) + (b.failed ? " · " + t.failedN(b.failed) : "")),
+    el("span", {class: "bar"}, el("i", {style: "width:" + (b.requested ? (100 * b.made) / b.requested : 0) + "%"})))));
+}
+function taskRows(list) {
+  if (!list.length) return el("p", {class: "empty"}, t.noTasks);
+  return el("ul", {class: "rows"}, list.map((k) => el("li", {},
+    el("span", {class: "name"}, k.text),
+    el("span", {class: "sub", style: "justify-self:end"}, k.machine),
+    el("span", {class: "sub", style: "grid-column:1/-1"}, t.markOnSite))));
+}
+function render() {
+  document.title = "Terramold · " + t.workshop;
+  document.querySelectorAll("nav button").forEach((b) => {
+    b.textContent = t[b.dataset.tab];
+    b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  });
+  document.getElementById("site").textContent = t.site;
+  const find = document.getElementById("find");
+  find.hidden = !app; find.textContent = t.find;
+  document.getElementById("computer").textContent = status && status.computer ? status.computer : "";
+  const main = document.getElementById("main");
+  main.replaceChildren();
+  main.append(el("h1", {}, t[tab]), el("p", {class: "lede"}, t.lede[tab]));
+  if (unreachable) main.append(el("p", {class: "account"}, t.unreachable));
+  if (!status) return;
+  const machines = status.machines || [], batches = status.batches || [], tasks = status.tasks || [];
+  const open = batches.filter((b) => ["pending", "running", "paused"].includes(b.phase));
+  if (tab === "overview") {
+    main.append(account());
+    const free = machines.filter((m) => machineState(m) === "idle").length;
+    main.append(el("ul", {class: "stats"},
+      el("li", {}, el("span", {}, t.free), el("strong", {}, t.of(free, machines.length))),
+      el("li", {}, el("span", {}, t.making), el("strong", {}, String((status.jobs || []).length))),
+      el("li", {}, el("span", {}, t.under), el("strong", {}, String(open.length))),
+      el("li", {}, el("span", {}, t.needs), el("strong", {}, String(tasks.length)))));
+    if (tasks.length) main.append(el("section", {class: "panel"}, el("h2", {}, t.tasks), taskRows(tasks)));
+    main.append(el("section", {class: "panel"}, el("h2", {}, t.machines), machineRows(machines)));
+    if (open.length) main.append(el("section", {class: "panel"}, el("h2", {}, t.batches), batchRows(open)));
+    main.append(el("p", {class: "note"}, t.orders));
+  } else if (tab === "machines") {
+    main.append(el("section", {class: "panel"}, machineRows(machines)));
+  } else if (tab === "batches") {
+    main.append(el("section", {class: "panel"}, batchRows(batches)));
+  } else {
+    main.append(el("section", {class: "panel"}, taskRows(tasks)));
+  }
+}
+function pair() {
+  fetch("/api/pair", {method: "POST", headers: {"X-Terramold": "1"}}).then(refresh);
+}
+function refresh() {
+  return fetch("/api/status").then((r) => r.json()).then((s) => { status = s; unreachable = false; render(); })
+    .catch(() => { unreachable = true; render(); });
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; location.hash = tab; render(); }));
+document.getElementById("find").addEventListener("click", (e) => { e.target.textContent = t.finding; e.target.disabled = true; window.ipc.postMessage("find-machines"); setTimeout(() => { e.target.disabled = false; render(); }, 15000); });
+try { status = JSON.parse(document.getElementById("first").textContent); } catch (e) { status = null; }
+render();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

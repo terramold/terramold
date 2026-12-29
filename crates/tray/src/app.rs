@@ -6,16 +6,20 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use tao::event::{Event, StartCause};
-use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::dpi::LogicalSize;
+use tao::event::{Event, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopWindowTarget};
+use tao::window::{Window, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use wry::{NewWindowResponse, WebView, WebViewBuilder};
 
 use terramold_tray::icon::{mark, painted};
 use terramold_tray::login;
 use terramold_tray::menu::{Action, Entry, Strings, entries};
 use terramold_tray::status::{Account, DEFAULT_CONSOLE, View, parse, safe_link};
 use terramold_tray::supervisor::Supervisor;
+use terramold_tray::window::waiting_page;
 
 /// What wakes the event loop.
 enum UserEvent {
@@ -78,8 +82,12 @@ pub fn run() {
     let mut shown: Option<View> = None;
     let mut asked_to_pair = false;
     let mut supervisor = Supervisor::default();
+    // Opened by a person: show the window. Started at login: stay in the
+    // menu bar until asked.
+    let mut want_window = !std::env::args().any(|a| a == login::BACKGROUND);
+    let mut window: Option<Workshop> = None;
 
-    event_loop.run(move |event, _, control_flow| {
+    event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::NewEvents(StartCause::Init) => {
@@ -93,10 +101,37 @@ pub fn run() {
                     .map_err(|e| eprintln!("cannot show the menu bar icon: {e}"))
                     .ok();
                 shown = Some(first);
+                if want_window {
+                    want_window = false;
+                    window = show(
+                        target,
+                        &console,
+                        strings.starting,
+                        shown.as_ref(),
+                        window.take(),
+                    );
+                }
+            }
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                // Closing the window keeps the app in the menu bar.
+                window = None;
+            }
+            #[cfg(target_os = "macos")]
+            Event::Reopen { .. } => {
+                window = show(
+                    target,
+                    &console,
+                    strings.starting,
+                    shown.as_ref(),
+                    window.take(),
+                )
             }
             Event::UserEvent(UserEvent::Status(view)) => {
                 // Without a service manager, this app keeps the agent up.
-                if cfg!(windows)
+                if supervises()
                     && agent().is_some()
                     && supervisor.observe(view != View::Unreachable, still_running())
                     && let Err(e) = spawn_agent()
@@ -111,6 +146,10 @@ pub fn run() {
                 {
                     open(url);
                     asked_to_pair = false;
+                }
+                // The window waits on its own page until the agent answers.
+                if let Some(workshop) = &mut window {
+                    workshop.follow(&console, strings.starting, &view);
                 }
                 if shown.as_ref() != Some(&view) {
                     if let Some(tray) = &tray {
@@ -136,7 +175,15 @@ pub fn run() {
                         });
                     }
                     Some(Action::Open(url)) => open(&url),
-                    Some(Action::OpenPanel) => open(&format!("{console}/")),
+                    Some(Action::OpenPanel) => {
+                        window = show(
+                            target,
+                            &console,
+                            strings.starting,
+                            shown.as_ref(),
+                            window.take(),
+                        )
+                    }
                     Some(Action::FindMachines) => {
                         thread::spawn(|| {
                             if let Err(e) = find_machines() {
@@ -162,7 +209,7 @@ pub fn run() {
 }
 
 fn icon() -> Icon {
-    let pixels = if cfg!(windows) {
+    let pixels = if !cfg!(target_os = "macos") {
         painted(ICON_SIZE, ORANGE)
     } else {
         mark(ICON_SIZE)
@@ -213,6 +260,8 @@ fn open(url: &str) {
     }
     let opened = if cfg!(target_os = "macos") {
         Command::new("open").arg(url).spawn()
+    } else if cfg!(target_os = "linux") {
+        Command::new("xdg-open").arg(url).spawn()
     } else {
         Command::new("rundll32")
             .args(["url.dll,FileProtocolHandler", url])
@@ -256,6 +305,8 @@ fn agent() -> Option<PathBuf> {
     let tray = std::env::current_exe().ok()?;
     if cfg!(windows) {
         login::installed(&tray.to_string_lossy()).map(PathBuf::from)
+    } else if cfg!(target_os = "linux") {
+        login::packaged(&tray.to_string_lossy()).map(PathBuf::from)
     } else {
         login::bundled(&tray)
     }
@@ -366,7 +417,7 @@ fn find_machines() -> Result<(), String> {
             ])
             .status()
             .map_err(|e| format!("cannot restart the agent: {e}"))?;
-    } else if cfg!(windows) {
+    } else if supervises() {
         stop_started();
         spawn_agent()?;
     }
@@ -389,7 +440,7 @@ fn start_agent() -> Result<(), String> {
         .ok_or("cannot find the agent")?;
     if cfg!(target_os = "macos") {
         install_service(&agent)
-    } else if cfg!(windows) && self::agent().is_some() {
+    } else if supervises() && self::agent().is_some() {
         if still_running() {
             return Ok(());
         }
@@ -400,5 +451,112 @@ fn start_agent() -> Result<(), String> {
             .spawn()
             .map(|_| ())
             .map_err(|e| format!("cannot start the agent: {e}"))
+    }
+}
+
+/// Whether this app keeps the agent running itself: on Windows and Linux,
+/// where no service manager runs it.
+fn supervises() -> bool {
+    !cfg!(target_os = "macos")
+}
+
+/// The workshop window and what it shows.
+struct Workshop {
+    window: Window,
+    webview: WebView,
+    /// Whether it shows the agent's console rather than the waiting page.
+    on_console: bool,
+}
+
+impl Workshop {
+    /// Moves to the console once it answers, and back to the waiting page
+    /// when it stops.
+    fn follow(&mut self, console: &str, starting: &str, view: &View) {
+        let up = *view != View::Unreachable;
+        let moved = if up && !self.on_console {
+            self.webview.load_url(&format!("{console}/"))
+        } else if !up && self.on_console {
+            self.webview.load_html(&waiting_page(starting))
+        } else {
+            return;
+        };
+        match moved {
+            Ok(()) => self.on_console = up,
+            Err(e) => eprintln!("cannot change the window: {e}"),
+        }
+    }
+}
+
+/// The workshop window: brings back the open one, or opens it.
+fn show(
+    target: &EventLoopWindowTarget<UserEvent>,
+    console: &str,
+    starting: &str,
+    view: Option<&View>,
+    current: Option<Workshop>,
+) -> Option<Workshop> {
+    if let Some(workshop) = current {
+        workshop.window.set_visible(true);
+        workshop.window.set_focus();
+        return Some(workshop);
+    }
+    let window = WindowBuilder::new()
+        .with_title("Terramold")
+        .with_inner_size(LogicalSize::new(1040.0, 760.0))
+        .with_min_inner_size(LogicalSize::new(560.0, 480.0))
+        .build(target)
+        .map_err(|e| eprintln!("cannot open the window: {e}"))
+        .ok()?;
+    let on_console = matches!(view, Some(v) if *v != View::Unreachable);
+    let home = format!("{console}/");
+    let local = home.clone();
+    let builder = if on_console {
+        WebViewBuilder::new().with_url(&home)
+    } else {
+        WebViewBuilder::new().with_html(waiting_page(starting))
+    };
+    let builder = builder
+        // Only the agent's own page shows in the window; other links open
+        // in the browser.
+        .with_navigation_handler(move |url| {
+            // The waiting page loads as about:blank or a data address.
+            if url.starts_with(&local) || url.starts_with("about:") || url.starts_with("data:") {
+                true
+            } else {
+                open(&url);
+                false
+            }
+        })
+        .with_new_window_req_handler(|url, _| {
+            open(&url);
+            NewWindowResponse::Deny
+        })
+        .with_ipc_handler(|request| {
+            if request.body() == "find-machines" {
+                thread::spawn(|| {
+                    if let Err(e) = find_machines() {
+                        eprintln!("{e}");
+                    }
+                });
+            }
+        });
+    #[cfg(target_os = "linux")]
+    let built = {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        builder.build_gtk(window.default_vbox()?)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let built = builder.build(&window);
+    match built {
+        Ok(webview) => Some(Workshop {
+            window,
+            webview,
+            on_console,
+        }),
+        Err(e) => {
+            eprintln!("cannot show the workshop: {e}");
+            None
+        }
     }
 }

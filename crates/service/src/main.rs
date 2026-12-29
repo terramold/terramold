@@ -14,7 +14,9 @@ use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
 use terramold_prepare::{CommandPreparer, GcodePreparer, Registry, catalog};
 use terramold_service::cloud::{Cloud, HttpJson};
 use terramold_service::config::{self, Connection, Dialect, SiteConfig};
-use terramold_service::console::{Account, Console, MachineSummary, Status};
+use terramold_service::console::{
+    Account, Console, JobSummary, MachineSummary, Status, TaskSummary, batch_summary,
+};
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
 use terramold_service::run::{Monitor, SerialOpener, open_machine};
@@ -93,7 +95,10 @@ fn config_path(args: &[String]) -> Result<PathBuf, String> {
 fn serve(args: &[String]) -> Result<(), String> {
     let path = config_path(args)?;
     let site = config::load(&path)?;
-    let status = Arc::new(Mutex::new(Status::default()));
+    let status = Arc::new(Mutex::new(Status {
+        computer: computer_name(),
+        ..Status::default()
+    }));
     let credential_file = path.with_file_name("credential.json");
     let api = api(args);
     let pairing = Arc::new(Mutex::new(false));
@@ -276,8 +281,44 @@ fn serve_paired(
             })
             .collect();
         machines.extend(missing.iter().cloned());
+        let name_of = |key: &str| {
+            report
+                .machines
+                .iter()
+                .find(|m| m.key == key)
+                .map_or_else(|| key.to_string(), |m| m.name.clone())
+        };
+        let jobs = report
+            .machines
+            .iter()
+            .filter_map(|m| {
+                m.job.as_ref().map(|job| JobSummary {
+                    machine: m.name.clone(),
+                    title: job.title.clone(),
+                    progress: job.progress,
+                })
+            })
+            .collect();
+        let tasks = report
+            .tasks
+            .iter()
+            .map(|t| TaskSummary {
+                key: t.key.clone(),
+                machine: name_of(&t.machine_key),
+                text: t.text.clone(),
+            })
+            .collect();
+        let batches = workshop
+            .ledger()
+            .batches
+            .values()
+            .map(batch_summary)
+            .collect();
         if let Ok(mut shared) = status.lock() {
             shared.machines = machines;
+            shared.jobs = jobs;
+            shared.tasks = tasks;
+            shared.batches = batches;
         }
         thread::sleep(Duration::from_secs(5));
     }
