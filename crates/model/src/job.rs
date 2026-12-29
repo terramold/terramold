@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::lifecycle::{self, Actor, IllegalTransition};
+use crate::loadout::MaterialNeed;
 
 /// The phase of a Job. See `job-lifecycle.json` in the specification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -267,6 +268,9 @@ pub struct Job {
     pub input: Input,
     /// Extra condition types that must be true before an attempt starts.
     pub preconditions: Vec<String>,
+    /// Materials the machine must have loaded, one entry per material.
+    #[serde(default)]
+    pub materials: Vec<MaterialNeed>,
     /// When a failed attempt may be followed by a new one.
     pub retry_policy: RetryPolicy,
     /// What the requester wants to happen.
@@ -283,6 +287,7 @@ impl Job {
             process: process.to_owned(),
             input,
             preconditions: Vec::new(),
+            materials: Vec::new(),
             retry_policy: RetryPolicy::default(),
             control: Control::Run,
             status: JobStatus {

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use terramold_model::digest::sha256;
+use terramold_prepare::command::Isolation;
 use terramold_prepare::limits::{Envelope, MachineProfile};
 use terramold_prepare::{CommandPreparer, DesignInput, FailureReason, Preparer, Request, ToolSpec};
 
@@ -279,4 +280,56 @@ fn an_output_extension_that_is_not_a_plain_word_is_refused() {
     req.settings = serde_json::json!({ "fileFormat": "../../escape" });
     let err = p.prepare_unchecked(&req).unwrap_err();
     assert_eq!(err.reason, FailureReason::InvalidSettings);
+}
+
+/// The network interfaces the tool can see, one per line.
+const LIST_INTERFACES: &str = "tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | sort > \"$3\"";
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_tool_runs_without_network_access() {
+    let dir = common::temp_dir("cmd-no-network");
+    let p = CommandPreparer::new(spec(&fake_tool(&dir, LIST_INTERFACES))).unwrap();
+    if p.isolation() == Isolation::Unavailable {
+        eprintln!("skipped: this system cannot make network namespaces");
+        return;
+    }
+    assert_eq!(p.isolation(), Isolation::NoNetwork);
+    let out = p.prepare_unchecked(&request(&dir)).unwrap();
+    assert_eq!(std::fs::read_to_string(&out.output).unwrap(), "lo\n");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_tool_that_declares_it_needs_the_network_keeps_it() {
+    let dir = common::temp_dir("cmd-network");
+    let mut tool = spec(&fake_tool(&dir, LIST_INTERFACES));
+    tool.network = true;
+    let p = CommandPreparer::new(tool).unwrap();
+    assert_eq!(p.isolation(), Isolation::Network);
+    let out = p.prepare_unchecked(&request(&dir)).unwrap();
+    let seen = std::fs::read_to_string(&out.output).unwrap();
+    let host = std::fs::read_to_string("/proc/net/dev").unwrap();
+    assert_eq!(seen.lines().count(), host.lines().count() - 2, "{seen}");
+}
+
+#[test]
+fn a_tool_spec_denies_the_network_unless_it_asks() {
+    let dir = common::temp_dir("cmd-network-default");
+    assert!(!spec(&fake_tool(&dir, "exit 0")).network);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_slow_isolated_tool_is_still_stopped() {
+    let dir = common::temp_dir("cmd-no-network-slow");
+    let mut tool = spec(&fake_tool(&dir, "sleep 30"));
+    tool.timeout = Duration::from_millis(300);
+    let started = std::time::Instant::now();
+    let err = CommandPreparer::new(tool)
+        .unwrap()
+        .prepare(&request(&dir))
+        .unwrap_err();
+    assert_eq!(err.reason, FailureReason::ToolTimedOut);
+    assert!(started.elapsed() < Duration::from_secs(10));
 }

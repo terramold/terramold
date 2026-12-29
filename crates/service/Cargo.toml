@@ -19,6 +19,16 @@ terramold-driver-serial = { path = "../driver-serial" }
 terramold-driver-bambu = { path = "../driver-bambu", features = ["network"] }
 terramold-driver-halot = { path = "../driver-halot", features = ["network"] }
 terramold-driver-sdcp = { path = "../driver-sdcp", features = ["network"] }
+terramold-driver-anycubic = { path = "../driver-anycubic" }
+terramold-driver-chitu = { path = "../driver-chitu" }
+terramold-driver-duet = { path = "../driver-duet" }
+terramold-driver-flashforge = { path = "../driver-flashforge" }
+terramold-driver-formlabs = { path = "../driver-formlabs" }
+terramold-driver-http.workspace = true
+terramold-driver-moonraker = { path = "../driver-moonraker" }
+terramold-driver-octoprint = { path = "../driver-octoprint" }
+terramold-driver-prusalink = { path = "../driver-prusalink" }
+terramold-driver-sim.workspace = true
 terramold-model.workspace = true
 terramold-batch.workspace = true
 terramold-prepare.workspace = true
@@ -30,6 +40,3 @@ ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-terramold-driver-sim.workspace = true
