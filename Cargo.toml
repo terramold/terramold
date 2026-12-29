@@ -11,6 +11,7 @@ members = [
     "crates/driver-moonraker",
     "crates/driver-octoprint",
     "crates/driver-prusalink",
+    "crates/driver-duet",
     "crates/driver-serial",
     "crates/prepare",
     "crates/batch",

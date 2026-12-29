@@ -2299,6 +2299,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-driver-duet"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+]
+
+[[package]]
 name = "terramold-driver-halot"
 version = "0.1.1"
 dependencies = [
