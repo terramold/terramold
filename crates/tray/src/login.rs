@@ -50,3 +50,21 @@ pub fn bundled(tray: &Path) -> Option<PathBuf> {
             .is_some_and(|e| e == "app");
     inside_bundle.then(|| folder.join("terramold"))
 }
+
+/// The installer's folder on Windows, under the person's own programs.
+pub const WINDOWS_FOLDER: &str = "Terramold";
+
+/// The agent beside the app when the Windows installer put the app in its
+/// own `Terramold` folder; `None` elsewhere, so a build run by hand starts
+/// nothing. Works on the path as text, so it is tested on every platform.
+pub fn installed(tray: &str) -> Option<String> {
+    let (folder, file) = tray.rsplit_once(['\\', '/'])?;
+    let parent = folder.rsplit(['\\', '/']).next()?;
+    (file.eq_ignore_ascii_case("terramold-tray.exe") && parent.eq_ignore_ascii_case(WINDOWS_FOLDER))
+        .then(|| {
+            format!(
+                "{folder}{}terramold.exe",
+                &tray[folder.len()..=folder.len()]
+            )
+        })
+}

@@ -1,5 +1,8 @@
 //! The menu bar app's entry point.
 
+// No console window behind the app on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod app;
 

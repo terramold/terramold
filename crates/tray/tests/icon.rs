@@ -34,3 +34,20 @@ fn the_mark_is_black_so_the_menu_bar_can_tint_it() {
             .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
     );
 }
+
+#[test]
+fn the_painted_mark_keeps_the_shape_in_one_color() {
+    let size = 32;
+    let orange = [0xff, 0x5a, 0x1f];
+    let painted = terramold_tray::icon::painted(size, orange);
+    let template = mark(size);
+    assert_eq!(painted.len(), template.len());
+    for (p, t) in painted.chunks(4).zip(template.chunks(4)) {
+        assert_eq!(p[3], t[3], "same shape");
+        assert_eq!(
+            &p[..3],
+            &orange,
+            "one color, for a taskbar that does not tint"
+        );
+    }
+}

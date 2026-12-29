@@ -1,7 +1,8 @@
 //! The event loop: a menu bar icon whose menu follows the agent.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -10,10 +11,11 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-use terramold_tray::icon::mark;
+use terramold_tray::icon::{mark, painted};
 use terramold_tray::login;
 use terramold_tray::menu::{Action, Entry, Strings, entries};
 use terramold_tray::status::{Account, DEFAULT_CONSOLE, View, parse, safe_link};
+use terramold_tray::supervisor::Supervisor;
 
 /// What wakes the event loop.
 enum UserEvent {
@@ -28,6 +30,12 @@ const ICON_SIZE: u32 = 36;
 
 /// How often the menu follows the agent.
 const EVERY: Duration = Duration::from_secs(2);
+
+/// The brand orange, for a taskbar that does not tint icons.
+const ORANGE: [u8; 3] = [0xff, 0x5a, 0x1f];
+
+/// The agent this app started, where no service manager runs it.
+static STARTED: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Runs the app until the person quits it.
 pub fn run() {
@@ -69,6 +77,7 @@ pub fn run() {
     let mut actions: Vec<(MenuId, Action)> = Vec::new();
     let mut shown: Option<View> = None;
     let mut asked_to_pair = false;
+    let mut supervisor = Supervisor::default();
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -86,6 +95,14 @@ pub fn run() {
                 shown = Some(first);
             }
             Event::UserEvent(UserEvent::Status(view)) => {
+                // Without a service manager, this app keeps the agent up.
+                if cfg!(windows)
+                    && agent().is_some()
+                    && supervisor.observe(view != View::Unreachable, still_running())
+                    && let Err(e) = spawn_agent()
+                {
+                    eprintln!("{e}");
+                }
                 // Pairing was asked for here: open the page once its code is
                 // ready, so the person only has to confirm.
                 if asked_to_pair
@@ -145,7 +162,12 @@ pub fn run() {
 }
 
 fn icon() -> Icon {
-    Icon::from_rgba(mark(ICON_SIZE), ICON_SIZE, ICON_SIZE).expect("the mark has the right size")
+    let pixels = if cfg!(windows) {
+        painted(ICON_SIZE, ORANGE)
+    } else {
+        mark(ICON_SIZE)
+    };
+    Icon::from_rgba(pixels, ICON_SIZE, ICON_SIZE).expect("the mark has the right size")
 }
 
 /// The menu for `view`, remembering which entry does what.
@@ -231,9 +253,56 @@ fn home() -> Result<PathBuf, String> {
 
 /// The agent shipped with the app, or `None` for a build run by hand.
 fn agent() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()
-        .and_then(|tray| login::bundled(&tray))
+    let tray = std::env::current_exe().ok()?;
+    if cfg!(windows) {
+        login::installed(&tray.to_string_lossy()).map(PathBuf::from)
+    } else {
+        login::bundled(&tray)
+    }
+}
+
+/// Whether the agent this app started is still running.
+fn still_running() -> bool {
+    let mut started = STARTED.lock().unwrap_or_else(|e| e.into_inner());
+    match started.as_mut().map(Child::try_wait) {
+        Some(Ok(None)) => true,
+        _ => {
+            *started = None;
+            false
+        }
+    }
+}
+
+/// A command for the agent that opens no console window.
+fn quiet(agent: &Path) -> Command {
+    #[allow(unused_mut, reason = "only Windows hides the window")]
+    let mut command = Command::new(agent);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+/// Starts the agent in the background and remembers it.
+fn spawn_agent() -> Result<(), String> {
+    let agent = agent().ok_or("cannot find the agent")?;
+    let child = quiet(&agent)
+        .arg("serve")
+        .spawn()
+        .map_err(|e| format!("cannot start the agent: {e}"))?;
+    *STARTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+    Ok(())
+}
+
+/// Stops the agent this app started, so it starts again with new settings.
+fn stop_started() {
+    if let Some(mut child) = STARTED.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 
 /// Makes the app open at login and the agent run as a service, when the
@@ -276,7 +345,7 @@ fn install_service(agent: &Path) -> Result<(), String> {
 /// keep them, then restarts it so it watches them.
 fn find_machines() -> Result<(), String> {
     let agent = agent().ok_or("cannot find the agent")?;
-    let found = Command::new(&agent)
+    let found = quiet(&agent)
         .args(["discover", "--save"])
         .status()
         .map_err(|e| format!("cannot run the agent: {e}"))?;
@@ -297,6 +366,9 @@ fn find_machines() -> Result<(), String> {
             ])
             .status()
             .map_err(|e| format!("cannot restart the agent: {e}"))?;
+    } else if cfg!(windows) {
+        stop_started();
+        spawn_agent()?;
     }
     Ok(())
 }
@@ -317,8 +389,13 @@ fn start_agent() -> Result<(), String> {
         .ok_or("cannot find the agent")?;
     if cfg!(target_os = "macos") {
         install_service(&agent)
+    } else if cfg!(windows) && self::agent().is_some() {
+        if still_running() {
+            return Ok(());
+        }
+        spawn_agent()
     } else {
-        Command::new(&agent)
+        quiet(&agent)
             .arg("serve")
             .spawn()
             .map(|_| ())

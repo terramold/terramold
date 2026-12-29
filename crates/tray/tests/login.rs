@@ -31,3 +31,22 @@ fn the_agent_is_found_beside_the_app_only_inside_a_bundle() {
         None
     );
 }
+
+#[test]
+fn on_windows_the_agent_is_found_beside_an_installed_app_only() {
+    use terramold_tray::login::installed;
+    assert_eq!(
+        installed(r"C:\Users\ada\AppData\Local\Programs\Terramold\terramold-tray.exe"),
+        Some(r"C:\Users\ada\AppData\Local\Programs\Terramold\terramold.exe".to_string())
+    );
+    assert_eq!(
+        installed(r"C:\Users\ada\AppData\Local\Programs\terramold\TERRAMOLD-TRAY.EXE"),
+        Some(r"C:\Users\ada\AppData\Local\Programs\terramold\terramold.exe".to_string()),
+        "Windows paths ignore case"
+    );
+    assert_eq!(
+        installed(r"C:\src\terramold\target\release\terramold-tray.exe"),
+        None,
+        "a build run by hand installs nothing"
+    );
+}
