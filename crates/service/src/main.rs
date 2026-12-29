@@ -6,16 +6,18 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terramold_driver_serial::discover::{FirmwareKind, candidates, probe};
 use terramold_prepare::{CommandPreparer, GcodePreparer, Registry, catalog};
+use terramold_service::adapters;
 use terramold_service::cloud::{Cloud, HttpJson};
 use terramold_service::config::{self, Connection, Dialect, SiteConfig};
 use terramold_service::console::{
-    Account, Console, JobSummary, MachineSummary, Status, TaskSummary, batch_summary,
+    Account, Actions, Console, JobSummary, MachineSummary, Status, TaskSummary, batch_summary,
 };
 use terramold_service::install::{LABEL, launchd_plist, systemd_unit};
 use terramold_service::pair::{self, DEFAULT_API, HttpForm};
@@ -122,11 +124,25 @@ fn serve(args: &[String]) -> Result<(), String> {
             Ok(())
         }) as terramold_service::console::RemoteControl
     };
-    let console = Console::start_with_actions(
+    // A board added from the window joins once the machines open again.
+    let reload = Arc::new(AtomicBool::new(false));
+    let claim_action = {
+        let (site_file, reload) = (path.to_path_buf(), Arc::clone(&reload));
+        Arc::new(move |host: &str, port: u16| {
+            let name = adapters::claim(&site_file, host, port)?;
+            reload.store(true, Ordering::SeqCst);
+            Ok(name)
+        }) as terramold_service::console::ClaimAdapter
+    };
+    let console = Console::start_full(
         site.console.address,
         Arc::clone(&status),
-        Some(pair_action),
-        Some(remote_action),
+        Actions {
+            pair: Some(pair_action),
+            remote_control: Some(remote_action),
+            find_adapters: Some(Arc::new(|| adapters::find(Duration::from_secs(4)))),
+            claim_adapter: Some(claim_action),
+        },
     )
     .map_err(|e| format!("cannot start the console: {e}"))?;
     println!(
@@ -139,6 +155,9 @@ fn serve(args: &[String]) -> Result<(), String> {
         println!("Not paired: watching only. Connect it to your account from the console.");
         let mut monitor = Monitor::new(site.machines.clone(), SerialOpener, 5);
         while pair::load(&credential_file)?.is_none() {
+            if reload.swap(false, Ordering::SeqCst) {
+                monitor = Monitor::new(config::load(&path)?.machines, SerialOpener, 5);
+            }
             let now = monitor.tick();
             if let Ok(mut shared) = status.lock() {
                 shared.machines = now.machines;
@@ -151,7 +170,20 @@ fn serve(args: &[String]) -> Result<(), String> {
     if let Ok(mut shared) = status.lock() {
         shared.account = Account::Paired;
     }
-    serve_paired(&path, &site, credential, &credential_file, &api, &status)
+    loop {
+        // Returns only when the machines must open again.
+        let site = config::load(&path)?;
+        serve_paired(
+            &path,
+            &site,
+            credential.clone(),
+            &credential_file,
+            &api,
+            &status,
+            &reload,
+        )?;
+        println!("Opening the machines again");
+    }
 }
 
 /// Starts pairing this computer in the background, unless it already is
@@ -229,6 +261,7 @@ fn serve_paired(
     credential_file: &Path,
     api: &str,
     status: &Mutex<Status>,
+    reload: &AtomicBool,
 ) -> Result<(), String> {
     let mut stations = Vec::new();
     let mut missing = Vec::new();
@@ -339,6 +372,9 @@ fn serve_paired(
             shared.jobs = jobs;
             shared.tasks = tasks;
             shared.batches = batches;
+        }
+        if reload.swap(false, Ordering::SeqCst) {
+            return Ok(());
         }
         // The switch may change while the agent runs: read it again.
         if let Ok(fresh) = config::load(config_file) {

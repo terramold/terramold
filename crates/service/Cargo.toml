@@ -16,6 +16,7 @@ path = "src/main.rs"
 terramold-agent.workspace = true
 terramold-driver.workspace = true
 terramold-driver-serial = { path = "../driver-serial" }
+terramold-adapter.workspace = true
 terramold-driver-adapter.workspace = true
 terramold-driver-bambu = { path = "../driver-bambu", features = ["network"] }
 terramold-driver-halot = { path = "../driver-halot", features = ["network"] }
@@ -38,6 +39,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 tiny_http = "0.12.0"
 ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+mdns-sd = "0.23"
+getrandom = "0.2"
 
 [lints]
 workspace = true
