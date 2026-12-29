@@ -252,10 +252,7 @@ fn serve_paired(
         work_dir: &work_dir,
     };
     println!("Paired: taking work from {api}");
-    let remote_control = site.remote_control_allowed();
-    if let Ok(mut shared) = status.lock() {
-        shared.remote_control = remote_control;
-    }
+    let mut remote_control = site.remote_control_allowed();
     let started = Instant::now();
     let mut watched = false;
     loop {
@@ -284,6 +281,13 @@ fn serve_paired(
         machines.extend(missing.iter().cloned());
         if let Ok(mut shared) = status.lock() {
             shared.machines = machines;
+        }
+        // The switch may change while the agent runs: read it again.
+        if let Ok(fresh) = config::load(config_file) {
+            remote_control = fresh.remote_control_allowed();
+        }
+        if let Ok(mut shared) = status.lock() {
+            shared.remote_control = remote_control;
         }
         // Hold a long poll so a command sent from far away lands at once
         // (communities ADR 032): every second while someone watches, else
