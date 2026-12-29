@@ -2,3 +2,4 @@
 *.log
 *_sklib.py
 __pycache__/
+*.kicad_prl

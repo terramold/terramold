@@ -15,8 +15,10 @@ permissions:
 
 jobs:
   adapter-board:
-    name: Adapter board schematic
-    runs-on: ubuntu-latest
+    name: Adapter board schematic and layout
+    # KiCad 7.0, the version the draft layout was made with, is the one
+    # Ubuntu 24.04 ships.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: hardware/adapter-board
@@ -24,8 +26,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 -m pip install skidl==3.1.0
+      - name: Install KiCad and SKiDL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints
+          python3 -m pip install --break-system-packages skidl==3.1.0
       - name: Electrical rule check
         run: python3 board.py
       - name: The netlist and the bill of materials are up to date
         run: git diff --exit-code -- adapter-board.net bom.csv
+      - name: Pins match KiCad's symbols and footprints
+        run: python3 check_pins.py
+      - name: Draft layout passes the design rule check
+        run: python3 layout/draft.py check
