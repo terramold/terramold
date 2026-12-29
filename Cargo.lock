@@ -2254,7 +2254,7 @@ checksum = "61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1"
 
 [[package]]
 name = "terramold-agent"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "terramold-driver",
  "terramold-driver-sim",
@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-batch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2273,7 +2273,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "terramold-model",
  "thiserror 2.0.21",
@@ -2281,7 +2281,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-bambu"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "md-5",
@@ -2300,7 +2300,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-halot"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "des",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-http"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "md-5",
  "serde_json",
@@ -2326,7 +2326,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-moonraker"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2337,7 +2337,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-octoprint"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2348,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-prusalink"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "terramold-agent",
@@ -2359,7 +2359,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-sdcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "md-5",
@@ -2375,7 +2375,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-serial"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serialport",
  "terramold-agent",
@@ -2385,7 +2385,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-driver-sim"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "terramold-driver",
  "terramold-model",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "serde",
@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-prepare"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2428,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-service"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2449,7 +2449,7 @@ dependencies = [
 
 [[package]]
 name = "terramold-tray"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
