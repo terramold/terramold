@@ -32,8 +32,23 @@ pub struct Release {
     pub url: String,
     /// The `sha256:` digest of the download.
     pub digest: String,
-    /// The name to save the program under.
+    /// The name to save the program under or, for an archive, the path of
+    /// the program inside it, such as `OrcaSlicer/bin/orca-slicer`.
     pub file_name: String,
+    /// What the download is when it is not the program itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive: Option<Archive>,
+}
+
+/// An archive format a release can be published in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Archive {
+    /// A zip file.
+    #[serde(rename = "zip")]
+    Zip,
+    /// A tar file compressed with gzip.
+    #[serde(rename = "tar.gz")]
+    TarGz,
 }
 
 /// Downloads bytes from a URL.
@@ -99,6 +114,12 @@ pub enum InstallError {
         /// The digest of what was downloaded.
         actual: String,
     },
+    /// The archive does not hold the program the release names.
+    #[error("the archive has no {0}")]
+    MissingProgram(String),
+    /// The archive could not be read.
+    #[error("the archive could not be read: {0}")]
+    BadArchive(String),
     /// The tools directory could not be written.
     #[error("installing the tool failed: {0}")]
     Io(String),
@@ -131,6 +152,9 @@ impl<'a> Installer<'a> {
             return Err(InstallError::InsecureUrl(release.url.clone()));
         }
         let path = self.path_of(release)?;
+        if let Some(archive) = release.archive {
+            return self.install_archive(release, archive, &path);
+        }
         if let Ok(bytes) = std::fs::read(&path)
             && digest::matches(&bytes, &release.digest)
         {
@@ -153,6 +177,60 @@ impl<'a> Installer<'a> {
         Ok(path)
     }
 
+    /// Downloads, verifies and unpacks an archived release into its own
+    /// directory, which holds a `.digest` file once it is complete.
+    fn install_archive(
+        &self,
+        release: &Release,
+        archive: Archive,
+        program: &Path,
+    ) -> Result<PathBuf, InstallError> {
+        let io = |e: std::io::Error| InstallError::Io(e.to_string());
+        let root = self.dir.join(&release.preparer_type).join(&release.version);
+        let marker = root.join(".digest");
+        if std::fs::read_to_string(&marker).is_ok_and(|d| d == release.digest) && program.is_file()
+        {
+            return Ok(program.to_path_buf());
+        }
+        let bytes = self
+            .fetch
+            .fetch(&release.url, MAX_DOWNLOAD_BYTES)
+            .map_err(|message| InstallError::Download {
+                url: release.url.clone(),
+                message,
+            })?;
+        if !digest::matches(&bytes, &release.digest) {
+            return Err(InstallError::DigestMismatch {
+                expected: release.digest.clone(),
+                actual: digest::sha256(&bytes),
+            });
+        }
+        let partial = root.with_file_name(format!("{}.partial", release.version));
+        let _ = std::fs::remove_dir_all(&partial);
+        std::fs::create_dir_all(&partial).map_err(io)?;
+        let unpacked = match archive {
+            Archive::Zip => unpack_zip(&bytes, &partial),
+            Archive::TarGz => unpack_tar_gz(&bytes, &partial),
+        };
+        let relative = program.strip_prefix(&root).unwrap_or(program);
+        let result = unpacked.and_then(|()| {
+            if partial.join(relative).is_file() {
+                Ok(())
+            } else {
+                Err(InstallError::MissingProgram(release.file_name.clone()))
+            }
+        });
+        if let Err(error) = result {
+            let _ = std::fs::remove_dir_all(&partial);
+            let _ = remove_empty_parents(&partial, &self.dir);
+            return Err(error);
+        }
+        std::fs::write(partial.join(".digest"), &release.digest).map_err(io)?;
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::rename(&partial, &root).map_err(io)?;
+        Ok(program.to_path_buf())
+    }
+
     fn path_of(&self, release: &Release) -> Result<PathBuf, InstallError> {
         let unsafe_path = || InstallError::UnsafePath(release.preparer_type.clone());
         let relative = Path::new(&release.preparer_type)
@@ -161,11 +239,100 @@ impl<'a> Installer<'a> {
         let plain = relative
             .components()
             .all(|c| matches!(c, Component::Normal(_)));
-        if !plain || release.file_name.contains('/') || release.version.contains('/') {
+        let nested = release.archive.is_none() && release.file_name.contains('/');
+        if !plain || nested || release.version.contains('/') {
             return Err(unsafe_path());
         }
         Ok(self.dir.join(relative))
     }
+}
+
+/// The path of an archive entry under `dir`, if it stays inside it.
+fn entry_path(dir: &Path, name: &Path) -> Option<PathBuf> {
+    let plain = name
+        .components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
+    (plain && name.components().next().is_some()).then(|| dir.join(name))
+}
+
+fn unpack_zip(bytes: &[u8], dir: &Path) -> Result<(), InstallError> {
+    let bad = |e: zip::result::ZipError| InstallError::BadArchive(e.to_string());
+    let io = |e: std::io::Error| InstallError::Io(e.to_string());
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(bad)?;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(bad)?;
+        let name = PathBuf::from(entry.name());
+        let path =
+            entry_path(dir, &name).ok_or_else(|| InstallError::UnsafePath(entry.name().into()))?;
+        if entry.is_dir() {
+            std::fs::create_dir_all(&path).map_err(io)?;
+            continue;
+        }
+        if entry.is_symlink() {
+            return Err(InstallError::UnsafePath(entry.name().into()));
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(io)?;
+        }
+        let mut file = std::fs::File::create(&path).map_err(io)?;
+        std::io::copy(&mut entry, &mut file).map_err(io)?;
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode & 0o755))
+                .map_err(io)?;
+        }
+    }
+    Ok(())
+}
+
+fn unpack_tar_gz(bytes: &[u8], dir: &Path) -> Result<(), InstallError> {
+    let bad = |e: std::io::Error| InstallError::BadArchive(e.to_string());
+    let io = |e: std::io::Error| InstallError::Io(e.to_string());
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
+    for entry in tar.entries().map_err(bad)? {
+        let mut entry = entry.map_err(bad)?;
+        let name = entry.path().map_err(bad)?.into_owned();
+        let shown = name.display().to_string();
+        let path = entry_path(dir, &name).ok_or_else(|| InstallError::UnsafePath(shown.clone()))?;
+        match entry.header().entry_type() {
+            tar::EntryType::Directory => std::fs::create_dir_all(&path).map_err(io)?,
+            tar::EntryType::Regular | tar::EntryType::Continuous => {
+                if let Some(parent) = path.parent() {
+                    std::fs::create_dir_all(parent).map_err(io)?;
+                }
+                let mut file = std::fs::File::create(&path).map_err(io)?;
+                std::io::copy(&mut entry, &mut file).map_err(io)?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let mode = entry.header().mode().map_err(bad)? & 0o755;
+                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
+                        .map_err(io)?;
+                }
+            }
+            // Metadata entries carry nothing to install.
+            tar::EntryType::XGlobalHeader | tar::EntryType::XHeader => {}
+            // Links and devices could point outside the tools directory.
+            _ => return Err(InstallError::UnsafePath(shown)),
+        }
+    }
+    Ok(())
+}
+
+/// Removes the empty directories between `path` and `stop`.
+fn remove_empty_parents(path: &Path, stop: &Path) -> std::io::Result<()> {
+    let mut current = path.parent();
+    while let Some(dir) = current {
+        if dir == stop || !dir.starts_with(stop) {
+            break;
+        }
+        if std::fs::remove_dir(dir).is_err() {
+            break;
+        }
+        current = dir.parent();
+    }
+    Ok(())
 }
 
 fn write_program(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
