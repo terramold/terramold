@@ -1,0 +1,18 @@
+[Unit]
+Description=Show the Terramold pairing code on the screen and the local network
+After=network-online.target terramold.service
+Wants=network-online.target
+# Only while this Pi is not paired yet.
+ConditionPathExists=!/var/lib/terramold/.config/terramold/credential.json
+
+[Service]
+Environment=HOME=/var/lib/terramold
+Environment=TERRAMOLD_USER=terramold
+ExecStart=/usr/local/lib/terramold/pairing.sh
+Restart=on-failure
+RestartSec=5
+StandardOutput=tty
+TTYPath=/dev/tty1
+
+[Install]
+WantedBy=multi-user.target
