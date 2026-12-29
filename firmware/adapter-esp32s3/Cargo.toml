@@ -23,6 +23,7 @@ terramold-driver = { path = "../../crates/driver" }
 terramold-driver-serial = { path = "../../crates/driver-serial", default-features = false }
 terramold-model = { path = "../../crates/model" }
 esp-idf-svc = { version = "0.51", features = ["critical-section", "embassy-time-driver"] }
+embedded-svc = "0.28"
 log = "0.4"
 anyhow = "1"
 
