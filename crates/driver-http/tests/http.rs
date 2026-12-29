@@ -323,3 +323,25 @@ fn a_raw_post_sends_the_bytes_as_they_are() {
     assert_eq!(header(&request, "x-session-key"), Some("7"));
     assert_eq!(request.body, b"G28\n");
 }
+
+#[test]
+fn a_content_type_among_the_headers_wins() {
+    let (address, rx) = serve_once(ok(r#"{"code":0}"#));
+    transport(&address)
+        .post_bytes(
+            "/uploadGcode",
+            &[("Content-Type", "multipart/form-data; boundary=b")],
+            b"--b--\r\n",
+        )
+        .unwrap();
+    let request = rx.recv().unwrap();
+    assert_eq!(
+        header(&request, "content-type"),
+        Some("multipart/form-data; boundary=b")
+    );
+    assert_eq!(
+        request.head.matches("ontent-").count(),
+        2,
+        "one type, one length"
+    );
+}

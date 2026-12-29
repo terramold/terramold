@@ -12,6 +12,7 @@ members = [
     "crates/driver-octoprint",
     "crates/driver-prusalink",
     "crates/driver-duet",
+    "crates/driver-flashforge",
     "crates/driver-serial",
     "crates/prepare",
     "crates/batch",
