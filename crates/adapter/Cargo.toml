@@ -1,0 +1,22 @@
+[package]
+name = "terramold-adapter"
+description = "Terramold adapter: serves one machine's driver over the local network, for the adapter hardware"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+terramold-driver-sim.workspace = true
+
+[lints]
+workspace = true

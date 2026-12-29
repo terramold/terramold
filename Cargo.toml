@@ -18,6 +18,8 @@ members = [
     "crates/service",
     "crates/tray",
     "crates/mcp",
+    "crates/adapter",
+    "crates/driver-adapter",
 ]
 
 [workspace.package]
@@ -36,6 +38,8 @@ terramold-agent = { path = "crates/agent" }
 terramold-driver-http = { path = "crates/driver-http" }
 terramold-prepare = { path = "crates/prepare" }
 terramold-batch = { path = "crates/batch" }
+terramold-adapter = { path = "crates/adapter" }
+terramold-driver-adapter = { path = "crates/driver-adapter" }
 hex = "0.4.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

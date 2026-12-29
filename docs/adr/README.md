@@ -14,3 +14,4 @@ This directory records decisions about this reference implementation.
 | [0007](0007-streaming-to-serial-firmwares.md)         | Streaming to Marlin and GRBL over a serial line   | `Accepted` |
 | [0008](0008-preparers-as-command-line-tools.md)       | Preparers as command-line tools described by data | `Accepted` |
 | [0009](0009-install-and-pair-without-a-terminal.md)   | Install and pair the agent without a terminal     | `Accepted` |
+| [0010](0010-an-adapter-board-serves-one-machine.md)   | An adapter board serves one machine's driver      | `Accepted` |

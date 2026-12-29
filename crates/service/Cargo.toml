@@ -16,6 +16,8 @@ path = "src/main.rs"
 terramold-agent.workspace = true
 terramold-driver.workspace = true
 terramold-driver-serial = { path = "../driver-serial" }
+terramold-driver-adapter.workspace = true
+terramold-driver-http.workspace = true
 terramold-driver-bambu = { path = "../driver-bambu", features = ["network"] }
 terramold-driver-halot = { path = "../driver-halot", features = ["network"] }
 terramold-driver-sdcp = { path = "../driver-sdcp", features = ["network"] }

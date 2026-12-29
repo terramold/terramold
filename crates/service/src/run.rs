@@ -103,6 +103,16 @@ pub fn open_machine(
             };
             Ok((Box::new(HalotDriver::new(link, config)), None))
         }
+        Connection::Adapter { host, port, key } => {
+            let transport = terramold_driver_http::HttpTransport::new(
+                &format!("http://{host}:{port}"),
+                Some(key.clone()),
+                Duration::from_secs(10),
+            );
+            let driver = terramold_driver_adapter::AdapterDriver::connect(transport)
+                .map_err(|e| format!("{host}: {e:?}"))?;
+            Ok((Box::new(driver), None))
+        }
         Connection::BambuLan {
             host,
             serial,

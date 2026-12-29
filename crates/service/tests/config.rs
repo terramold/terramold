@@ -196,3 +196,27 @@ fn a_halot_printer_is_reached_by_address_and_screen_password() {
         "the screen password never shows in logs"
     );
 }
+
+#[test]
+fn a_machine_behind_an_adapter_board_is_reached_by_its_address_and_key() {
+    let config: SiteConfig = serde_json::from_str(
+        r#"{ "machines": [ { "name": "router", "dialect": "grbl",
+             "connection": { "adapter": { "host": "terramold-7f3c.local",
+                 "key": "0123456789abcdef0123456789abcdef" } } } ] }"#,
+    )
+    .unwrap();
+    let router = &config.machines[0];
+    assert_eq!(
+        router.connection,
+        Connection::Adapter {
+            host: "terramold-7f3c.local".into(),
+            port: 80,
+            key: "0123456789abcdef0123456789abcdef".into(),
+        }
+    );
+    let shown = format!("{:?}", router.connection);
+    assert!(
+        !shown.contains("0123456789abcdef"),
+        "the key never shows in logs: {shown}"
+    );
+}

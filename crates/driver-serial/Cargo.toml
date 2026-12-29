@@ -11,7 +11,13 @@ authors.workspace = true
 [dependencies]
 terramold-driver.workspace = true
 terramold-model.workspace = true
-serialport = { version = "4.10.1", default-features = false }
+serialport = { version = "4.10.1", default-features = false, optional = true }
+
+[features]
+default = ["system-ports"]
+# Serial devices of the operating system. Firmware that brings its own
+# ports, such as the adapter board's, turns it off.
+system-ports = ["dep:serialport"]
 
 [dev-dependencies]
 terramold-agent.workspace = true
