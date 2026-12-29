@@ -57,7 +57,7 @@
         (field
           (name "SKiDL Tag") "C1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -81,7 +81,7 @@
         (field
           (name "SKiDL Tag") "C2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -94,18 +94,18 @@
       (ref "C3")
       (value "10uF")
       (description "")
-      (footprint "Capacitor_SMD:C_0805_2012Metric")
+      (footprint "Capacitor_SMD:C_0402_1005Metric")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "Capacitor_SMD:C_0805_2012Metric")
+          (name "Footprint") "Capacitor_SMD:C_0402_1005Metric")
         (field
           (name "Datasheet"))
         (field
           (name "SKiDL Tag") "C3")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -129,7 +129,7 @@
         (field
           (name "SKiDL Tag") "C4")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -153,7 +153,7 @@
         (field
           (name "SKiDL Tag") "C5")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -177,7 +177,7 @@
         (field
           (name "SKiDL Tag") "C6")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -201,7 +201,7 @@
         (field
           (name "SKiDL Tag") "C7")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -214,18 +214,18 @@
       (ref "C8")
       (value "10uF")
       (description "")
-      (footprint "Capacitor_SMD:C_0805_2012Metric")
+      (footprint "Capacitor_SMD:C_0402_1005Metric")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "Capacitor_SMD:C_0805_2012Metric")
+          (name "Footprint") "Capacitor_SMD:C_0402_1005Metric")
         (field
           (name "Datasheet"))
         (field
           (name "SKiDL Tag") "C8")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "C"))
@@ -249,7 +249,7 @@
         (field
           (name "SKiDL Tag") "D1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "D_Schottky"))
@@ -273,7 +273,7 @@
         (field
           (name "SKiDL Tag") "D2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "LED"))
@@ -284,7 +284,7 @@
       (tstamps "06934a86-3c08-5320-b71c-96bf0d33127c"))
     (comp
       (ref "D3")
-      (value "LED orange")
+      (value "LED amber")
       (description "")
       (footprint "LED_SMD:LED_0603_1608Metric")
       (fields
@@ -297,7 +297,7 @@
         (field
           (name "SKiDL Tag") "D3")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "LED"))
@@ -321,10 +321,10 @@
         (field
           (name "SKiDL Tag") "J1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
-        (part "USB_C_Receptacle_USB2.0"))
+        (part "USB_C_Receptacle_USB2.0_16P"))
       (sheetpath
         (names "/")
         (tstamps "/"))
@@ -334,18 +334,18 @@
       (ref "J2")
       (value "USB-A receptacle")
       (description "")
-      (footprint "Connector_USB:USB_A_CNCTech_1001-011-01101_Horizontal")
+      (footprint "Connector_USB:USB_A_CONNFLY_DS1095-WNR0")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "Connector_USB:USB_A_CNCTech_1001-011-01101_Horizontal")
+          (name "Footprint") "Connector_USB:USB_A_CONNFLY_DS1095-WNR0")
         (field
           (name "Datasheet"))
         (field
           (name "SKiDL Tag") "J2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "USB_A"))
@@ -369,7 +369,7 @@
         (field
           (name "SKiDL Tag") "J3")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "Conn_01x03"))
@@ -393,10 +393,10 @@
         (field
           (name "SKiDL Tag") "J4")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
-        (part "Micro_SD_Card"))
+        (part "Micro_SD_Card_Det_Hirose_DM3AT"))
       (sheetpath
         (names "/")
         (tstamps "/"))
@@ -417,7 +417,7 @@
         (field
           (name "SKiDL Tag") "Q1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "UMH3N"))
@@ -441,7 +441,7 @@
         (field
           (name "SKiDL Tag") "R1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -465,7 +465,7 @@
         (field
           (name "SKiDL Tag") "R10")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -489,7 +489,7 @@
         (field
           (name "SKiDL Tag") "R11")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -513,7 +513,7 @@
         (field
           (name "SKiDL Tag") "R12")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -537,7 +537,7 @@
         (field
           (name "SKiDL Tag") "R13")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -561,7 +561,7 @@
         (field
           (name "SKiDL Tag") "R14")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -585,7 +585,7 @@
         (field
           (name "SKiDL Tag") "R15")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -609,7 +609,7 @@
         (field
           (name "SKiDL Tag") "R2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -633,7 +633,7 @@
         (field
           (name "SKiDL Tag") "R3")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -657,7 +657,7 @@
         (field
           (name "SKiDL Tag") "R4")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -681,7 +681,7 @@
         (field
           (name "SKiDL Tag") "R5")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -705,7 +705,7 @@
         (field
           (name "SKiDL Tag") "R6")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -729,7 +729,7 @@
         (field
           (name "SKiDL Tag") "R7")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -753,7 +753,7 @@
         (field
           (name "SKiDL Tag") "R8")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -777,7 +777,7 @@
         (field
           (name "SKiDL Tag") "R9")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "R"))
@@ -801,7 +801,7 @@
         (field
           (name "SKiDL Tag") "SW1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "SW_Push"))
@@ -825,7 +825,7 @@
         (field
           (name "SKiDL Tag") "SW2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "SW_Push"))
@@ -849,7 +849,7 @@
         (field
           (name "SKiDL Tag") "U1")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "ESP32-S3-WROOM-1-N16R8"))
@@ -860,23 +860,23 @@
       (tstamps "f8fce87b-acde-5341-b554-4e93a034d648"))
     (comp
       (ref "U2")
-      (value "CH343P")
+      (value "CH343G")
       (description "")
-      (footprint "Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.75x1.75mm")
+      (footprint "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm")
       (fields
         (field
           (name "Description"))
         (field
-          (name "Footprint") "Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.75x1.75mm")
+          (name "Footprint") "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm")
         (field
           (name "Datasheet"))
         (field
           (name "SKiDL Tag") "U2")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
-        (part "CH343P"))
+        (part "CH343G"))
       (sheetpath
         (names "/")
         (tstamps "/"))
@@ -897,7 +897,7 @@
         (field
           (name "SKiDL Tag") "U3")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "AMS1117-3.3"))
@@ -921,7 +921,7 @@
         (field
           (name "SKiDL Tag") "U4")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "TPS2051C"))
@@ -945,7 +945,7 @@
         (field
           (name "SKiDL Tag") "U5")
         (field
-          (name "SKiDL Line") "board.py:33"))
+          (name "SKiDL Line") "board.py:39"))
       (libsource
         (lib "NO_LIB")
         (part "USBLC6-2SC6"))
@@ -1017,7 +1017,7 @@
         (pintype "POWER-IN"))
       (node
         (ref "U2")
-        (pin "8")
+        (pin "15")
         (pintype "POWER-IN"))
       (node
         (ref "U3")
@@ -1041,8 +1041,12 @@
         (pintype "PASSIVE"))
       (node
         (ref "U2")
-        (pin "9")
+        (pin "16")
         (pintype "POWER-IN"))
+      (node
+        (ref "U2")
+        (pin "7")
+        (pintype "INPUT"))
       (node
         (ref "U3")
         (pin "3")
@@ -1065,7 +1069,7 @@
         (pintype "PASSIVE"))
       (node
         (ref "U2")
-        (pin "5")
+        (pin "10")
         (pintype "OUTPUT")))
     (net
       (code 4)
@@ -1137,19 +1141,39 @@
         (pintype "PASSIVE"))
       (node
         (ref "J1")
-        (pin "6")
+        (pin "A1")
         (pintype "PASSIVE"))
       (node
         (ref "J1")
-        (pin "7")
+        (pin "A12")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "B1")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "B12")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "S1")
         (pintype "PASSIVE"))
       (node
         (ref "J2")
         (pin "4")
         (pintype "PASSIVE"))
       (node
+        (ref "J2")
+        (pin "5")
+        (pintype "PASSIVE"))
+      (node
         (ref "J3")
         (pin "1")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J4")
+        (pin "11")
         (pintype "PASSIVE"))
       (node
         (ref "J4")
@@ -1176,8 +1200,16 @@
         (pin "1")
         (pintype "POWER-IN"))
       (node
+        (ref "U1")
+        (pin "40")
+        (pintype "POWER-IN"))
+      (node
+        (ref "U1")
+        (pin "41")
+        (pintype "POWER-IN"))
+      (node
         (ref "U2")
-        (pin "3")
+        (pin "1")
         (pintype "POWER-IN"))
       (node
         (ref "U3")
@@ -1237,7 +1269,7 @@
       (class "Default")
       (node
         (ref "J1")
-        (pin "4")
+        (pin "A5")
         (pintype "PASSIVE"))
       (node
         (ref "R1")
@@ -1377,7 +1409,7 @@
       (class "Default")
       (node
         (ref "J1")
-        (pin "5")
+        (pin "B5")
         (pintype "PASSIVE"))
       (node
         (ref "R2")
@@ -1445,7 +1477,7 @@
         (pintype "PASSIVE"))
       (node
         (ref "U2")
-        (pin "10")
+        (pin "4")
         (pintype "PASSIVE")))
     (net
       (code 25)
@@ -1457,7 +1489,7 @@
         (pintype "INPUT"))
       (node
         (ref "U2")
-        (pin "6")
+        (pin "2")
         (pintype "OUTPUT")))
     (net
       (code 26)
@@ -1469,7 +1501,7 @@
         (pintype "OUTPUT"))
       (node
         (ref "U2")
-        (pin "7")
+        (pin "3")
         (pintype "INPUT")))
     (net
       (code 27)
@@ -1549,7 +1581,7 @@
         (pintype "PASSIVE"))
       (node
         (ref "U2")
-        (pin "4")
+        (pin "11")
         (pintype "OUTPUT")))
     (net
       (code 32)
@@ -1557,11 +1589,15 @@
       (class "Default")
       (node
         (ref "J1")
-        (pin "2")
+        (pin "A6")
+        (pintype "BIDIRECTIONAL"))
+      (node
+        (ref "J1")
+        (pin "B6")
         (pintype "BIDIRECTIONAL"))
       (node
         (ref "U2")
-        (pin "1")
+        (pin "5")
         (pintype "BIDIRECTIONAL")))
     (net
       (code 33)
@@ -1569,11 +1605,15 @@
       (class "Default")
       (node
         (ref "J1")
-        (pin "3")
+        (pin "A7")
+        (pintype "BIDIRECTIONAL"))
+      (node
+        (ref "J1")
+        (pin "B7")
         (pintype "BIDIRECTIONAL"))
       (node
         (ref "U2")
-        (pin "2")
+        (pin "6")
         (pintype "BIDIRECTIONAL")))
     (net
       (code 34)
@@ -1585,5 +1625,17 @@
         (pintype "PASSIVE"))
       (node
         (ref "J1")
-        (pin "1")
+        (pin "A4")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "A9")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "B4")
+        (pintype "PASSIVE"))
+      (node
+        (ref "J1")
+        (pin "B9")
         (pintype "PASSIVE")))))
