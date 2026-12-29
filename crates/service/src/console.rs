@@ -119,6 +119,35 @@ pub type Action = Arc<dyn Fn() + Send + Sync>;
 /// Turns remote control on (`true`) or off for this site.
 pub type RemoteControl = Arc<dyn Fn(bool) -> Result<(), String> + Send + Sync>;
 
+/// Lists the adapter boards on the local network.
+pub type FindAdapters = Arc<dyn Fn() -> Vec<crate::adapters::Found> + Send + Sync>;
+
+/// Claims the board at a host and port and adds its machine; gives the
+/// machine's name.
+pub type ClaimAdapter =
+    Arc<dyn Fn(&str, u16) -> Result<String, crate::adapters::ClaimError> + Send + Sync>;
+
+/// What this computer may ask the console to do. Each action left out
+/// answers 501.
+#[derive(Default, Clone)]
+pub struct Actions {
+    /// Starts pairing.
+    pub pair: Option<Action>,
+    /// Turns remote control on or off.
+    pub remote_control: Option<RemoteControl>,
+    /// Lists adapter boards.
+    pub find_adapters: Option<FindAdapters>,
+    /// Claims an adapter board.
+    pub claim_adapter: Option<ClaimAdapter>,
+}
+
+/// What `POST /api/adapters/claim` carries.
+#[derive(Deserialize)]
+struct BoardAddress {
+    host: String,
+    port: u16,
+}
+
 /// What `POST /api/remote-control` carries.
 #[derive(Deserialize)]
 struct RemoteChoice {
@@ -188,6 +217,29 @@ impl Console {
         pair: Option<Action>,
         remote_control: Option<RemoteControl>,
     ) -> io::Result<Self> {
+        Self::start_full(
+            address,
+            status,
+            Actions {
+                pair,
+                remote_control,
+                ..Actions::default()
+            },
+        )
+    }
+
+    /// Starts the console with every action this computer may ask for.
+    pub fn start_full(
+        address: SocketAddr,
+        status: Arc<Mutex<Status>>,
+        actions: Actions,
+    ) -> io::Result<Self> {
+        let Actions {
+            pair,
+            remote_control,
+            find_adapters,
+            claim_adapter,
+        } = actions;
         if !address.ip().is_loopback() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -227,6 +279,41 @@ impl Console {
                             }
                             (None, Some(_)) => Response::from_string("").with_status_code(501),
                             (_, None) => refused(),
+                        },
+                        (Method::Get, "/api/adapters") => match &find_adapters {
+                            Some(find) => json(&find()),
+                            None => Response::from_string("").with_status_code(501),
+                        },
+                        (Method::Post, "/api/adapters/claim") => match (&claim_adapter, &asked) {
+                            (_, None) => refused(),
+                            (None, Some(_)) => Response::from_string("").with_status_code(501),
+                            (Some(claim), Some(_)) => {
+                                let mut body = String::new();
+                                let board = request
+                                    .as_reader()
+                                    .take(1024)
+                                    .read_to_string(&mut body)
+                                    .ok()
+                                    .and_then(|_| serde_json::from_str::<BoardAddress>(&body).ok());
+                                match board {
+                                    None => {
+                                        Response::from_string("Send {\"host\": ..., \"port\": ...}")
+                                            .with_status_code(400)
+                                    }
+                                    Some(board) => match claim(&board.host, board.port) {
+                                        Ok(name) => json(&serde_json::json!({ "name": name })),
+                                        Err(crate::adapters::ClaimError::PressTheButton) => {
+                                            Response::from_string(
+                                                "Press the button on the board, then try again",
+                                            )
+                                            .with_status_code(409)
+                                        }
+                                        Err(crate::adapters::ClaimError::Other(e)) => {
+                                            Response::from_string(e).with_status_code(502)
+                                        }
+                                    },
+                                }
+                            }
                         },
                         (Method::Post, "/api/remote-control") => match (&remote_control, &asked) {
                             (_, None) => refused(),
@@ -295,8 +382,8 @@ fn header(value: &str) -> Header {
     Header::from_bytes("Content-Type", value).expect("static header is valid")
 }
 
-fn json(status: &Status) -> Response<io::Cursor<Vec<u8>>> {
-    let body = serde_json::to_string(status).unwrap_or_else(|_| "{}".into());
+fn json(value: &impl Serialize) -> Response<io::Cursor<Vec<u8>>> {
+    let body = serde_json::to_string(value).unwrap_or_else(|_| "{}".into());
     Response::from_string(body).with_header(header("application/json"))
 }
 

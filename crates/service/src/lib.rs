@@ -5,6 +5,7 @@
 //! [`install`] writes the files that make it start with the computer, so
 //! nobody needs a terminal after installing it.
 
+pub mod adapters;
 pub mod cloud;
 pub mod config;
 pub mod console;
