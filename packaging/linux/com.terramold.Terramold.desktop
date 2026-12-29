@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Terramold
+GenericName=Workshop
+Comment=See and run your machines, batches and tasks
+Exec=terramold-tray
+Icon=com.terramold.Terramold
+Terminal=false
+Categories=Utility;Engineering;
+Keywords=3D printer;CNC;laser;workshop;
+StartupNotify=true
