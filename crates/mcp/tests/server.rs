@@ -257,12 +257,12 @@ fn a_request_that_needs_confirmation_waits_for_a_person() {
     assert_eq!(approvals["approvals"][0]["id"], approval.as_str());
     assert_eq!(approvals["approvals"][0]["state"], "Pending");
 
-    h.server.approve(&approval, "caio").unwrap();
+    h.server.approve(&approval, "grace").unwrap();
     assert_eq!(h.job_phase("bracket"), "Pending");
     let (approvals, _) = h.call("list_approvals", json!({}));
     assert_eq!(approvals["approvals"][0]["state"], "Approved");
     assert!(
-        h.server.approve(&approval, "caio").is_err(),
+        h.server.approve(&approval, "grace").is_err(),
         "approved once"
     );
 }
@@ -272,10 +272,10 @@ fn a_rejected_request_never_happens() {
     let mut h = Harness::new(Policy::default());
     let (result, _) = h.call("submit_job", job_args("bracket"));
     let approval = result["approval"].as_str().unwrap().to_owned();
-    h.server.reject(&approval, "caio").unwrap();
+    h.server.reject(&approval, "grace").unwrap();
     let (_, missing) = h.call("get_job", json!({"name": "bracket"}));
     assert!(missing);
-    assert!(h.server.approve(&approval, "caio").is_err());
+    assert!(h.server.approve(&approval, "grace").is_err());
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn an_ai_may_cancel_a_running_job() {
     let mut h = Harness::new(Policy::default());
     let (result, _) = h.call("submit_job", job_args("bracket"));
     h.server
-        .approve(result["approval"].as_str().unwrap(), "caio")
+        .approve(result["approval"].as_str().unwrap(), "grace")
         .unwrap();
     h.run(20.0);
     let (result, failed) = h.call("cancel_job", json!({"name": "bracket"}));
@@ -352,7 +352,7 @@ fn every_decision_is_recorded_with_its_principal() {
     let mut h = Harness::new(Policy::default());
     let (result, _) = h.call("submit_job", job_args("bracket"));
     h.server
-        .approve(result["approval"].as_str().unwrap(), "caio")
+        .approve(result["approval"].as_str().unwrap(), "grace")
         .unwrap();
     h.call("cancel_job", json!({"name": "bracket"}));
 
@@ -362,7 +362,7 @@ fn every_decision_is_recorded_with_its_principal() {
     assert_eq!(log[0].action, "submit_job");
     assert_eq!(log[0].target, "bracket");
     assert_eq!(log[0].decision, Decision::Confirm);
-    assert_eq!(log[1].principal, "caio");
+    assert_eq!(log[1].principal, "grace");
     assert_eq!(log[1].action, "approve");
     assert_eq!(log[2].action, "cancel_job");
     assert_eq!(log[2].decision, Decision::Allow);
