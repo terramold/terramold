@@ -16,6 +16,8 @@ pub struct Status {
     pub machines: Vec<MachineSummary>,
     /// Whether this computer is part of a Terramold account.
     pub account: Account,
+    /// Whether people may pause, resume or cancel jobs from terramold.com.
+    pub remote_control: bool,
     /// The name people know this computer by.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub computer: String,

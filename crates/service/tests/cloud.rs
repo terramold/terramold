@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use serde_json::{Value, json};
 use terramold_service::cloud::{Cloud, Http, MachineReport, Report, TaskReport};
 use terramold_service::pair::{Credential, Form};
+use terramold_service::remote::{Outcome, RemoteCommand, RemoteKind};
 
 type Sent = (String, String, String, Option<Value>);
 
@@ -246,12 +247,115 @@ fn progress_and_sizes_go_as_whole_numbers() {
         state: "busy".into(),
         materials: Vec::new(),
         job: Some(JobReport {
+            name: None,
             title: "bracket".into(),
             progress: 30.000_000_000_000_004,
             ends_at: None,
+            pause: None,
         }),
     };
     let sent = serde_json::to_value(&machine).unwrap();
     assert_eq!(sent["job"]["progress"], json!(30));
     assert_eq!(sent["volume_mm"], json!({ "x": 256, "y": 256, "z": 256 }));
+}
+
+#[test]
+fn commands_arrive_from_a_long_poll() {
+    let api = Api::default().answer(
+        200,
+        r#"{"commands":[{"id":"c1","kind":"pause","machine":"p1s","job":"tm-0123456789ab-1",
+            "created_at":"2026-12-29T12:00:00Z","expires_at":"2026-12-29T12:01:00Z"},
+            {"id":"c2","kind":"cancel","machine":"cnc","job":null}],"work":true,"watched":true}"#,
+    );
+    let mut cloud = Cloud::new(
+        &api,
+        &Tokens,
+        "https://api.terramold.com",
+        credential(),
+        path("commands"),
+    );
+    let poll = cloud.commands(25).unwrap().expect("the relay is served");
+    assert!(poll.work && poll.watched);
+    assert_eq!(
+        poll.commands,
+        vec![
+            RemoteCommand {
+                id: "c1".into(),
+                kind: RemoteKind::Pause,
+                machine: "p1s".into(),
+                job: Some("tm-0123456789ab-1".into()),
+            },
+            RemoteCommand {
+                id: "c2".into(),
+                kind: RemoteKind::Cancel,
+                machine: "cnc".into(),
+                job: None,
+            },
+        ]
+    );
+    let sent = api.sent.borrow();
+    assert_eq!(sent[0].0, "GET");
+    assert_eq!(
+        sent[0].1,
+        "https://api.terramold.com/v1/terramold/site/commands?wait=25"
+    );
+}
+
+#[test]
+fn a_site_without_the_relay_answers_none() {
+    let api = Api::default().answer(404, r#"{"error":"not_found"}"#);
+    let mut cloud = Cloud::new(
+        &api,
+        &Tokens,
+        "https://api.terramold.com",
+        credential(),
+        path("no-relay"),
+    );
+    assert_eq!(cloud.commands(25).unwrap(), None);
+}
+
+#[test]
+fn a_command_we_do_not_know_is_skipped() {
+    let api = Api::default().answer(
+        200,
+        r#"{"commands":[{"id":"c1","kind":"home","machine":"cnc"},{"id":"c2","kind":"resume","machine":"cnc"}],"work":false,"watched":false}"#,
+    );
+    let mut cloud = Cloud::new(
+        &api,
+        &Tokens,
+        "https://api.terramold.com",
+        credential(),
+        path("unknown-command"),
+    );
+    let poll = cloud.commands(0).unwrap().unwrap();
+    assert_eq!(poll.commands.len(), 1);
+    assert_eq!(poll.commands[0].id, "c2");
+    assert_eq!(poll.unknown, vec!["c1".to_owned()]);
+}
+
+#[test]
+fn the_answer_to_a_command_says_what_was_done() {
+    let api = Api::default().answer(204, "").answer(409, "{}");
+    let mut cloud = Cloud::new(
+        &api,
+        &Tokens,
+        "https://api.terramold.com",
+        credential(),
+        path("answer"),
+    );
+    cloud
+        .answer("c1", &Outcome::Refused("Someone must look at it.".into()))
+        .unwrap();
+    // A command already answered keeps its answer.
+    cloud.answer("c1", &Outcome::Done).unwrap();
+    let sent = api.sent.borrow();
+    assert_eq!(sent[0].0, "POST");
+    assert_eq!(
+        sent[0].1,
+        "https://api.terramold.com/v1/terramold/site/commands/c1"
+    );
+    assert_eq!(
+        sent[0].3.as_ref().unwrap(),
+        &json!({ "state": "refused", "message": "Someone must look at it." })
+    );
 }

@@ -135,6 +135,16 @@ agent, which the app keeps running. None of them needs a terminal; see
 A computer without a screen, such as a Raspberry Pi, takes the agent alone
 from the Linux archive.
 
+### Control from far away
+
+Once a computer is paired, its owner can pause, resume or cancel the job a
+machine runs from terramold.com or the phone app, from anywhere. The agent
+keeps dialing out and holds a long poll open, so no port is opened at
+home. It still decides: a pause the machine or the agent made needs someone
+at the machine, and nothing sent from far away starts motion other than
+resuming a pause someone asked for. To turn remote control off on one
+computer, set `"remoteControl": false` in its `site.json`.
+
 ## Development
 
 On Linux, the app needs the GTK, WebKitGTK, AppIndicator and xdo
