@@ -227,6 +227,23 @@ impl Transport for HttpTransport {
         )
     }
 
+    fn post_bytes(
+        &mut self,
+        path: &str,
+        headers: &[(&str, &str)],
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TransportError> {
+        self.send(
+            "POST",
+            path,
+            headers,
+            Payload::Bytes {
+                content_type: "application/octet-stream".into(),
+                bytes,
+            },
+        )
+    }
+
     fn delete(&mut self, path: &str) -> Result<Vec<u8>, TransportError> {
         self.send("DELETE", path, &[], Payload::None)
     }
