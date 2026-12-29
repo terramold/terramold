@@ -2280,6 +2280,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-driver-anycubic"
+version = "0.1.0"
+dependencies = [
+ "terramold-driver",
+ "terramold-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "terramold-driver-bambu"
 version = "0.1.1"
 dependencies = [

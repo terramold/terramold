@@ -1,0 +1,17 @@
+[package]
+name = "terramold-driver-anycubic"
+description = "Terramold driver that observes Anycubic Photon Mono X and Mono SE printers on the local network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-model.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
