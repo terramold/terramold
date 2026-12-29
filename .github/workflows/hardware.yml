@@ -1,0 +1,31 @@
+name: Hardware
+
+on:
+  pull_request:
+    paths:
+      - "hardware/**"
+      - ".github/workflows/hardware.yml"
+  push:
+    branches: [main]
+    paths:
+      - "hardware/**"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-board:
+    name: Adapter board schematic
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hardware/adapter-board
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install skidl==3.1.0
+      - name: Electrical rule check
+        run: python3 board.py
+      - name: The netlist and the bill of materials are up to date
+        run: git diff --exit-code -- adapter-board.net bom.csv

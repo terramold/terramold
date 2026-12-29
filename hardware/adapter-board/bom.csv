@@ -1,0 +1,39 @@
+Reference,Value,Footprint,LCSC,Note
+C1,22uF,Capacitor_SMD:C_0805_2012Metric,C45783,
+C2,22uF,Capacitor_SMD:C_0805_2012Metric,C45783,
+C3,10uF,Capacitor_SMD:C_0805_2012Metric,C15525,
+C4,100nF,Capacitor_SMD:C_0402_1005Metric,C1525,
+C5,1uF,Capacitor_SMD:C_0402_1005Metric,C52923,EN delay so the module starts after 3.3 V settles
+C6,100nF,Capacitor_SMD:C_0402_1005Metric,C1525,CH343P V3 decoupling
+C7,47uF,Capacitor_SMD:C_0805_2012Metric,C16780,Bulk capacitance on the machine's USB power
+C8,10uF,Capacitor_SMD:C_0805_2012Metric,C15525,microSD supply
+D1,SS34,Diode_SMD:D_SMA,C8678,Keeps the board from feeding the USB-C host
+D2,LED green,LED_SMD:LED_0603_1608Metric,C72043,
+D3,LED orange,LED_SMD:LED_0603_1608Metric,C72038,
+J1,USB-C 16P,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,
+J2,USB-A receptacle,Connector_USB:USB_A_CNCTech_1001-011-01101_Horizontal,C2345,Plug the machine's USB cable here
+J3,Serial header,Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical,C131337,3.3 V only: TX of the adapter to RX of the controller
+J4,microSD push-push,Connector_Card:microSD_HC_Hirose_DM3AT-SF-PEJM5,C585350,
+Q1,UMH3N,Package_TO_SOT_SMD:SOT-363_SC-70-6,C62892,Dual NPN with base resistors: DTR/RTS auto reset
+R1,5.1k,Resistor_SMD:R_0402_1005Metric,C25905,CC1 pull-down: asks the charger for 5 V
+R2,5.1k,Resistor_SMD:R_0402_1005Metric,C25905,CC2 pull-down
+R3,10k,Resistor_SMD:R_0402_1005Metric,C25744,EN pull-up
+R4,10k,Resistor_SMD:R_0402_1005Metric,C25744,"IO0 pull-up: boots the firmware, not the loader"
+R5,10k,Resistor_SMD:R_0402_1005Metric,C25744,Keeps the machine port powered
+R6,10k,Resistor_SMD:R_0402_1005Metric,C25744,Fault pull-up (not read by firmware 0.1)
+R7,100,Resistor_SMD:R_0402_1005Metric,C25076,Series resistor on TX
+R8,100,Resistor_SMD:R_0402_1005Metric,C25076,Series resistor on RX
+R9,1k,Resistor_SMD:R_0402_1005Metric,C11702,
+R10,1k,Resistor_SMD:R_0402_1005Metric,C11702,
+R11,10k,Resistor_SMD:R_0402_1005Metric,C25744,SD CMD pull-up
+R12,10k,Resistor_SMD:R_0402_1005Metric,C25744,SD DAT0 pull-up
+R13,10k,Resistor_SMD:R_0402_1005Metric,C25744,SD CD_DAT3 pull-up
+R14,10k,Resistor_SMD:R_0402_1005Metric,C25744,SD DAT1 pull-up
+R15,10k,Resistor_SMD:R_0402_1005Metric,C25744,SD DAT2 pull-up
+SW1,Setup button,Button_Switch_SMD:SW_SPST_TL3342,C318884,Press: allow a claim for a minute. Hold at power-up: reset
+SW2,Reset button,Button_Switch_SMD:SW_SPST_TL3342,C318884,
+U1,ESP32-S3-WROOM-1-N16R8,RF_Module:ESP32-S3-WROOM-1,C2913202,"16 MB flash, 8 MB PSRAM; PCB antenna must overhang the board edge"
+U2,CH343P,Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.75x1.75mm,C2836063,USB-C serial for flashing and logs
+U3,AMS1117-3.3,Package_TO_SOT_SMD:SOT-223-3_TabPin2,C6186,1 A LDO; ESP32-S3 peaks near 500 mA
+U4,TPS2051CDBVR,Package_TO_SOT_SMD:SOT-23-5,C142227,500 mA current-limited switch for the machine's USB power
+U5,USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,C7519,ESD protection of the machine's USB lines
