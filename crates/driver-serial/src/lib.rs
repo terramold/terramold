@@ -14,6 +14,7 @@
 //! sender does. When the line is lost during an attempt, the attempt has
 //! failed and the machine is stopped as soon as it answers again.
 
+pub mod discover;
 mod port;
 pub mod protocol;
 mod worker;
@@ -32,7 +33,7 @@ use terramold_model::fdm::{FdmLimits, scan_gcode};
 use terramold_model::permit::StartPermit;
 use terramold_model::{AttemptId, Integration, MachinePhase, digest};
 
-pub use port::{Port, StreamPort, open};
+pub use port::{Port, StreamPort, connect, open};
 use worker::{Action, Command, Firmware, RunState, Shared, Worker};
 
 /// Marlin commands that change settings or turn safety checks off.

@@ -1,0 +1,35 @@
+[package]
+name = "terramold-service"
+description = "The Terramold agent as a service: site configuration, local console and service files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "terramold"
+path = "src/main.rs"
+
+[dependencies]
+terramold-agent.workspace = true
+terramold-driver.workspace = true
+terramold-driver-serial = { path = "../driver-serial" }
+terramold-driver-bambu = { path = "../driver-bambu", features = ["network"] }
+terramold-driver-halot = { path = "../driver-halot", features = ["network"] }
+terramold-driver-sdcp = { path = "../driver-sdcp", features = ["network"] }
+terramold-model.workspace = true
+terramold-batch.workspace = true
+terramold-prepare.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tiny_http = "0.12.0"
+ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+terramold-driver-sim.workspace = true

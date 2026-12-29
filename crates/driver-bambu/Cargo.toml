@@ -1,0 +1,32 @@
+[package]
+name = "terramold-driver-bambu"
+description = "Terramold driver for Bambu Lab printers on the local network (LAN mode)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+terramold-driver.workspace = true
+terramold-driver-http.workspace = true
+terramold-model.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+md-5 = "0.11.0"
+zip = { version = "8", default-features = false, features = ["deflate"] }
+rumqttc = { version = "0.25.1", default-features = false, features = ["use-rustls-no-provider"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+suppaftp = { version = "13.1.0", default-features = false, features = ["rustls-ring", "deprecated"], optional = true }
+
+[dev-dependencies]
+terramold-agent.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+network = ["dep:rumqttc", "dep:rustls", "dep:suppaftp"]

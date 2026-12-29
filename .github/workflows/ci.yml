@@ -34,3 +34,17 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.88 --profile minimal
       - run: cargo +1.88 test --workspace --locked
+
+  desktop:
+    name: Menu bar app on ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo +stable clippy -p terramold-tray -p terramold-service --all-targets --locked
+      - run: cargo +stable test -p terramold-tray --locked

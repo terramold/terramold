@@ -171,3 +171,35 @@ pub trait Driver {
     /// Stops the current attempt.
     fn cancel(&mut self, attempt: &AttemptId) -> Result<(), DriverError>;
 }
+
+/// A boxed driver drives like the driver inside, so a site can hold
+/// machines of different kinds.
+impl<D: Driver + ?Sized> Driver for Box<D> {
+    fn describe(&self) -> Description {
+        (**self).describe()
+    }
+
+    fn observe(&mut self) -> Result<Observation, DriverError> {
+        (**self).observe()
+    }
+
+    fn stage(&mut self, input: &StagedInput) -> Result<(), DriverError> {
+        (**self).stage(input)
+    }
+
+    fn start(&mut self, permit: &StartPermit, input: &str) -> StartOutcome {
+        (**self).start(permit, input)
+    }
+
+    fn pause(&mut self, attempt: &AttemptId) -> Result<(), DriverError> {
+        (**self).pause(attempt)
+    }
+
+    fn resume(&mut self, attempt: &AttemptId) -> Result<(), DriverError> {
+        (**self).resume(attempt)
+    }
+
+    fn cancel(&mut self, attempt: &AttemptId) -> Result<(), DriverError> {
+        (**self).cancel(attempt)
+    }
+}
