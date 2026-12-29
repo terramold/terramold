@@ -24,7 +24,8 @@ permissions:
 jobs:
   adapter:
     name: Adapter board (ESP32-S3)
-    runs-on: ubuntu-latest
+    # ESP-IDF's clang needs libxml2.so.2, which Ubuntu 24.04 still ships.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: firmware/adapter-esp32s3
@@ -32,6 +33,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Host libraries
+        run: sudo apt-get update && sudo apt-get install -y libxml2 libudev-dev
       - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
         with:
           default: true
