@@ -10,6 +10,7 @@ pub mod digest;
 pub mod fdm;
 pub mod job;
 pub mod lifecycle;
+pub mod loadout;
 pub mod machine;
 pub mod permit;
 pub mod task;
