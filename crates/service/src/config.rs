@@ -477,6 +477,14 @@ pub fn add_found(config: &mut SiteConfig, found: &[(String, Dialect)], baud_rate
     added
 }
 
+/// Keeps whether remote control is on in the site file at `path`. On is
+/// the default, so it is written only when off.
+pub fn set_remote_control(path: &Path, allowed: bool) -> Result<(), String> {
+    let mut config = load(path)?;
+    config.remote_control = (!allowed).then_some(false);
+    save(path, &config)
+}
+
 /// Writes the configuration to `path`, creating its folder.
 pub fn save(path: &Path, config: &SiteConfig) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());

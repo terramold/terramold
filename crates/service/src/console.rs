@@ -1,12 +1,12 @@
 //! The local console: a small web page and a JSON status on this computer
 //! only.
 
-use std::io;
+use std::io::{self, Read};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tiny_http::{Header, Method, Response, Server};
 
 /// What the console shows.
@@ -116,6 +116,15 @@ pub enum Account {
 /// Something the console can ask the service to do.
 pub type Action = Arc<dyn Fn() + Send + Sync>;
 
+/// Turns remote control on (`true`) or off for this site.
+pub type RemoteControl = Arc<dyn Fn(bool) -> Result<(), String> + Send + Sync>;
+
+/// What `POST /api/remote-control` carries.
+#[derive(Deserialize)]
+struct RemoteChoice {
+    allowed: bool,
+}
+
 /// The header a request must carry to change anything. A web page cannot
 /// send it without the console's consent, which it never gives.
 pub const ACTION_HEADER: &str = "X-Terramold";
@@ -168,6 +177,17 @@ impl Console {
         status: Arc<Mutex<Status>>,
         pair: Option<Action>,
     ) -> io::Result<Self> {
+        Self::start_with_actions(address, status, pair, None)
+    }
+
+    /// Starts the console like [`Console::start_with`]; this computer may
+    /// also turn remote control on or off, which runs `remote_control`.
+    pub fn start_with_actions(
+        address: SocketAddr,
+        status: Arc<Mutex<Status>>,
+        pair: Option<Action>,
+        remote_control: Option<RemoteControl>,
+    ) -> io::Result<Self> {
         if !address.ip().is_loopback() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -181,7 +201,7 @@ impl Console {
             .ok_or_else(|| io::Error::other("the console has no IP address"))?;
         let serving = Arc::clone(&server);
         let worker = thread::spawn(move || {
-            for request in serving.incoming_requests() {
+            for mut request in serving.incoming_requests() {
                 let snapshot = status.lock().map(|s| s.clone()).unwrap_or_default();
                 let value = |name: &str| {
                     request
@@ -190,19 +210,46 @@ impl Console {
                         .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
                         .map(|h| h.value.as_str().to_owned())
                 };
-                let response = if !local_host(value("Host").as_deref()) {
+                let host = value("Host");
+                let asked = value(ACTION_HEADER);
+                let method = request.method().clone();
+                let path = request.url().to_owned();
+                let response = if !local_host(host.as_deref()) {
                     refused()
                 } else {
-                    match (request.method(), request.url()) {
+                    match (&method, path.as_str()) {
                         (Method::Get, "/api/status") => json(&snapshot),
                         (Method::Get, "/") => page(&snapshot),
-                        (Method::Post, "/api/pair") => match (&pair, value(ACTION_HEADER)) {
+                        (Method::Post, "/api/pair") => match (&pair, &asked) {
                             (Some(pair), Some(_)) => {
                                 pair();
                                 Response::from_string("").with_status_code(202)
                             }
                             (None, Some(_)) => Response::from_string("").with_status_code(501),
                             (_, None) => refused(),
+                        },
+                        (Method::Post, "/api/remote-control") => match (&remote_control, &asked) {
+                            (_, None) => refused(),
+                            (None, Some(_)) => Response::from_string("").with_status_code(501),
+                            (Some(set), Some(_)) => {
+                                let mut body = String::new();
+                                let choice = request
+                                    .as_reader()
+                                    .take(1024)
+                                    .read_to_string(&mut body)
+                                    .ok()
+                                    .and_then(|_| serde_json::from_str::<RemoteChoice>(&body).ok());
+                                match choice {
+                                    None => {
+                                        Response::from_string("Send {\"allowed\": true} or false")
+                                            .with_status_code(400)
+                                    }
+                                    Some(choice) => match set(choice.allowed) {
+                                        Ok(()) => Response::from_string("").with_status_code(204),
+                                        Err(e) => Response::from_string(e).with_status_code(500),
+                                    },
+                                }
+                            }
                         },
                         _ => Response::from_string("Not found").with_status_code(404),
                     }

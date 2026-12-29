@@ -110,8 +110,25 @@ fn serve(args: &[String]) -> Result<(), String> {
         Arc::new(move || start_pairing(&status, &credential_file, &api, &pairing))
             as terramold_service::console::Action
     };
-    let console = Console::start_with(site.console.address, Arc::clone(&status), Some(pair_action))
-        .map_err(|e| format!("cannot start the console: {e}"))?;
+    // The serve loop reads the site file on every pass, so a change made
+    // here takes effect within seconds.
+    let remote_action = {
+        let (site_file, status) = (path.to_path_buf(), Arc::clone(&status));
+        Arc::new(move |allowed: bool| {
+            config::set_remote_control(&site_file, allowed)?;
+            if let Ok(mut shown) = status.lock() {
+                shown.remote_control = allowed;
+            }
+            Ok(())
+        }) as terramold_service::console::RemoteControl
+    };
+    let console = Console::start_with_actions(
+        site.console.address,
+        Arc::clone(&status),
+        Some(pair_action),
+        Some(remote_action),
+    )
+    .map_err(|e| format!("cannot start the console: {e}"))?;
     println!(
         "Terramold is watching {} machine(s) from {}",
         site.machines.len(),
