@@ -8,11 +8,11 @@ connect it to them.
 The protocol itself is defined in
 [terramold/spec](https://github.com/terramold/spec).
 
-> **Status:** Pre-0.1. The agent runs against simulated machines, Klipper
-> printers through Moonraker, printers behind OctoPrint, Prusa printers
-> through PrusaLink, and Marlin printers and GRBL machines on a serial line.
-> No driver has been tested on real hardware yet, and
-> every interface may change.
+> **Status:** Pre-0.1. The agent has drivers for Klipper, OctoPrint,
+> PrusaLink, RepRapFirmware, Marlin, GRBL, Bambu Lab, FlashForge, Elegoo
+> SDCP, Creality HALOT, ChiTu, Anycubic and Formlabs machines, listed in
+> [docs/machines.md](docs/machines.md), and runs a simulated farm. No driver
+> has been tested on real hardware yet, and every interface may change.
 
 ## What works today
 
@@ -48,26 +48,44 @@ The protocol itself is defined in
   is kept and machine-bound settings, such as the nozzle, take the machine's
   own values. A tool that is not installed can be downloaded from its official
   release when the site allows it, and is checked against a trusted digest.
+- Drivers for Duet and other RepRapFirmware boards, FlashForge printers in
+  LAN mode, resin printers with ChiTu Wi-Fi boards, Anycubic Photon printers
+  (observed), Formlabs printers through PreFormServer and Bambu Lab printers
+  through Bambu Connect, which needs no Developer Mode.
+- A simulated farm that runs on the wall clock, faster than real time, with
+  seeded random faults, which `site.json` can declare like real machines.
+- A check that a Job's materials are loaded before it starts, against the
+  machine's loadout reported by its driver or declared by an operator.
+- Preparer tools run without network access on Linux and macOS, and can be
+  installed from `zip` and `tar.gz` releases.
 - An MCP server that lets AI agents observe machines, submit and cancel
   Jobs and answer some operator tasks, within the owner's autonomy policy.
 
 ## Crates
 
-| Crate                                                   | Purpose                                              |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| [`terramold-model`](crates/model)                       | Resource model, Job lifecycle, start permits, checks |
-| [`terramold-driver`](crates/driver)                     | The driver interface                                 |
-| [`terramold-driver-sim`](crates/driver-sim)             | A simulated machine for tests and experiments        |
-| [`terramold-driver-http`](crates/driver-http)           | HTTP transport and attempt file names for drivers    |
-| [`terramold-driver-moonraker`](crates/driver-moonraker) | Klipper printers through the Moonraker API           |
-| [`terramold-driver-octoprint`](crates/driver-octoprint) | Printers behind an OctoPrint host                    |
-| [`terramold-driver-prusalink`](crates/driver-prusalink) | Prusa printers through PrusaLink                     |
-| [`terramold-driver-serial`](crates/driver-serial)       | Marlin printers and GRBL machines on a serial line   |
-| [`terramold-prepare`](crates/prepare)                   | Preparers: G-code checks and slicer and CAM tools    |
-| [`terramold-batch`](crates/batch)                       | Batches split into Jobs over a site's machines       |
-| [`terramold-agent`](crates/agent)                       | Scheduling and safe execution of Jobs on a machine   |
-| [`terramold-service`](crates/service)                   | The `terramold` command: service, console, discovery |
-| [`terramold-mcp`](crates/mcp)                           | MCP server for AI agents, with the autonomy policy   |
+| Crate                                                     | Purpose                                              |
+| --------------------------------------------------------- | ---------------------------------------------------- |
+| [`terramold-model`](crates/model)                         | Resource model, Job lifecycle, start permits, checks |
+| [`terramold-driver`](crates/driver)                       | The driver interface                                 |
+| [`terramold-driver-sim`](crates/driver-sim)               | A simulated machine for tests and experiments        |
+| [`terramold-driver-http`](crates/driver-http)             | HTTP transport and attempt file names for drivers    |
+| [`terramold-driver-moonraker`](crates/driver-moonraker)   | Klipper printers through the Moonraker API           |
+| [`terramold-driver-octoprint`](crates/driver-octoprint)   | Printers behind an OctoPrint host                    |
+| [`terramold-driver-prusalink`](crates/driver-prusalink)   | Prusa printers through PrusaLink                     |
+| [`terramold-driver-serial`](crates/driver-serial)         | Marlin printers and GRBL machines on a serial line   |
+| [`terramold-driver-duet`](crates/driver-duet)             | RepRapFirmware machines over HTTP                    |
+| [`terramold-driver-flashforge`](crates/driver-flashforge) | FlashForge printers in LAN mode                      |
+| [`terramold-driver-chitu`](crates/driver-chitu)           | Resin printers with a ChiTu Wi-Fi board              |
+| [`terramold-driver-anycubic`](crates/driver-anycubic)     | Anycubic Photon Mono X and Mono SE, observed         |
+| [`terramold-driver-formlabs`](crates/driver-formlabs)     | Formlabs printers through PreFormServer              |
+| [`terramold-driver-bambu`](crates/driver-bambu)           | Bambu Lab printers: LAN mode and Bambu Connect       |
+| [`terramold-driver-sdcp`](crates/driver-sdcp)             | Elegoo and other SDCP resin printers                 |
+| [`terramold-driver-halot`](crates/driver-halot)           | Creality HALOT resin printers                        |
+| [`terramold-prepare`](crates/prepare)                     | Preparers: G-code checks and slicer and CAM tools    |
+| [`terramold-batch`](crates/batch)                         | Batches split into Jobs over a site's machines       |
+| [`terramold-agent`](crates/agent)                         | Scheduling and safe execution of Jobs on a machine   |
+| [`terramold-service`](crates/service)                     | The `terramold` command: service, console, discovery |
+| [`terramold-mcp`](crates/mcp)                             | MCP server for AI agents, with the autonomy policy   |
 
 ## Using it from an AI agent
 
