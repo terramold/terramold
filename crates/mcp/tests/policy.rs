@@ -83,7 +83,7 @@ fn an_ai_never_declares_that_an_unknown_attempt_had_no_physical_effect() {
 
 #[test]
 fn a_person_with_the_operator_role_may_confirm_physical_facts() {
-    let person = Principal::person("caio", &[Role::Operator]);
+    let person = Principal::person("grace", &[Role::Operator]);
     let policy = Policy::default();
     assert_eq!(
         policy.decide(&person, &Action::CompleteTask(TaskKind::RemovePart)),

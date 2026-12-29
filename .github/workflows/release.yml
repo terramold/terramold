@@ -1,0 +1,145 @@
+name: Release
+
+# Builds the downloads people install without a terminal. A pull request
+# that touches them builds them too, so a broken installer never reaches a
+# tag; only a v* tag publishes them on the GitHub release.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - packaging/**
+      - crates/service/**
+      - crates/tray/**
+      - Cargo.lock
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          crate="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$REF_TYPE" = tag ]; then
+            tag="${REF_NAME#v}"
+            [ "$tag" = "$crate" ] || { echo "tag $REF_NAME does not match version $crate in Cargo.toml" >&2; exit 1; }
+          fi
+          echo "version=$crate" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS app
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: packaging/macos/build.sh "${{ needs.version.outputs.version }}"
+      - name: The app holds both programs for both processors
+        run: |
+          for bin in terramold terramold-tray; do
+            lipo -archs "target/macos/Terramold.app/Contents/MacOS/$bin" | grep -q arm64
+            lipo -archs "target/macos/Terramold.app/Contents/MacOS/$bin" | grep -q x86_64
+          done
+          codesign --verify --deep target/macos/Terramold.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: target/macos/Terramold.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - shell: pwsh
+        run: packaging\windows\build.ps1 "${{ needs.version.outputs.version }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: target/windows/TerramoldSetup.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux agent on ${{ matrix.arch }}
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable build --release --locked -p terramold-service
+      - name: Archive
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          stage="terramold-linux-$ARCH"
+          mkdir -p "$stage"
+          cp target/release/terramold "$stage/"
+          cp LICENSE NOTICE "$stage/"
+          "$stage/terramold" --help > /dev/null
+          tar -czf "$stage.tar.gz" "$stage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: terramold-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: [version, macos, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum * > SHA256SUMS
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "Terramold $TAG" --generate-notes

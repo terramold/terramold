@@ -9,3 +9,4 @@ pub mod icon;
 pub mod login;
 pub mod menu;
 pub mod status;
+pub mod supervisor;
