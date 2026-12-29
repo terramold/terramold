@@ -1,0 +1,63 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "requester-cancels",
+  "title": "A Requester may cancel a running Job",
+  "requirements": [
+    "6.6: a remote Cancel is a convenience",
+    "4.1"
+  ],
+  "machine": {
+    "name": "printer-1",
+    "process": "fdm",
+    "unattended": true,
+    "fdmLimits": {
+      "maxNozzleTemperature": 260,
+      "maxBedTemperature": 100
+    },
+    "conditions": {
+      "BuildPlateClear": "True"
+    }
+  },
+  "agent": {
+    "startTimeoutSeconds": 30
+  },
+  "inputs": {
+    "mem://part.gcode": "M140 S60\nM109 S215\nG28\nG1 X10\n",
+    "mem://hot.gcode": "M109 S320\nG28\n"
+  },
+  "simulator": {
+    "attemptSeconds": 100,
+    "faults": []
+  },
+  "steps": [
+    {
+      "submit": {
+        "job": "bracket",
+        "input": "mem://part.gcode"
+      },
+      "expect": "accepted"
+    },
+    {
+      "advance": 20
+    },
+    {
+      "cancel": {
+        "job": "bracket",
+        "by": "Requester"
+      },
+      "expect": "ok"
+    },
+    {
+      "advance": 5
+    },
+    {
+      "check": {
+        "job": {
+          "name": "bracket",
+          "phase": "Cancelled"
+        },
+        "leaseHeld": false
+      }
+    }
+  ]
+}

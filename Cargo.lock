@@ -2716,9 +2716,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-adapter"
+version = "0.1.2"
+dependencies = [
+ "hex",
+ "serde_json",
+ "sha2 0.11.2",
+ "terramold-driver",
+ "terramold-driver-sim",
+ "terramold-model",
+]
+
+[[package]]
 name = "terramold-agent"
 version = "0.1.2"
 dependencies = [
+ "serde_json",
  "terramold-driver",
  "terramold-driver-sim",
  "terramold-model",
@@ -2740,6 +2753,19 @@ version = "0.1.2"
 dependencies = [
  "terramold-model",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "terramold-driver-adapter"
+version = "0.1.2"
+dependencies = [
+ "serde_json",
+ "terramold-adapter",
+ "terramold-agent",
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-driver-sim",
+ "terramold-model",
 ]
 
 [[package]]
@@ -2951,6 +2977,7 @@ dependencies = [
  "terramold-agent",
  "terramold-batch",
  "terramold-driver",
+ "terramold-driver-adapter",
  "terramold-driver-anycubic",
  "terramold-driver-bambu",
  "terramold-driver-chitu",

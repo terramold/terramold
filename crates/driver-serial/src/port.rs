@@ -26,6 +26,7 @@ pub struct StreamPort<S> {
 const READ_TIMEOUT: Duration = Duration::from_millis(50);
 
 /// Opens a serial device, such as `/dev/ttyUSB0` or `COM3`, at a baud rate.
+#[cfg(feature = "system-ports")]
 pub fn open(path: &str, baud_rate: u32) -> io::Result<StreamPort<Box<dyn serialport::SerialPort>>> {
     let port = serialport::new(path, baud_rate)
         .timeout(READ_TIMEOUT)

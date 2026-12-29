@@ -1,0 +1,117 @@
+name: Raspberry Pi image
+
+# Builds an SD card image for a Raspberry Pi (64-bit, Pi 3 and newer) with
+# the agent installed as a service that starts by itself and shows its
+# pairing code on the screen and at http://terramold.local. A pull request
+# that touches the image builds it too; a v* tag attaches it to the release.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/raspberry-pi.yml
+      - packaging/raspberry-pi/**
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check the image scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shellcheck
+        run: |
+          shellcheck -x \
+            packaging/raspberry-pi/stage-terramold/prerun.sh \
+            packaging/raspberry-pi/stage-terramold/00-terramold/01-run.sh \
+            packaging/raspberry-pi/stage-terramold/00-terramold/files/pairing.sh \
+            packaging/raspberry-pi/tests/pairing.test.sh
+      - name: Pairing page
+        run: packaging/raspberry-pi/tests/pairing.test.sh
+
+  agent:
+    name: Agent for arm64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable build --release --locked -p terramold-service
+      - run: target/release/terramold --help > /dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-arm64
+          path: target/release/terramold
+          if-no-files-found: error
+
+  image:
+    name: Image
+    needs: [check, agent]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-arm64
+          path: packaging/raspberry-pi/stage-terramold/00-terramold/files
+      - run: chmod +x packaging/raspberry-pi/stage-terramold/00-terramold/files/terramold
+      - uses: usimd/pi-gen-action@563dc176d42d631b9c36d0e5bf00c90f23e99bc5 # v2.0.1
+        id: build
+        with:
+          image-name: terramold-raspberry-pi
+          stage-list: stage0 stage1 stage2 ./packaging/raspberry-pi/stage-terramold
+          hostname: terramold
+          # No password: the person sets the user, Wi-Fi and SSH key with
+          # Raspberry Pi Imager, which writes them for cloud-init.
+          password: ""
+          enable-ssh: 0
+          enable-cloud-init: 1
+          locale: en_US.UTF-8
+          keyboard-keymap: us
+          keyboard-layout: English (US)
+          timezone: Etc/UTC
+          compression: xz
+          increase-runner-disk-size: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raspberry-pi-image
+          path: ${{ steps.build.outputs.image-path }}
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the release
+    if: github.ref_type == 'tag'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raspberry-pi-image
+          path: out
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The Release workflow creates the release; wait for it.
+          for _ in $(seq 60); do
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
+            sleep 60
+          done
+          cd out
+          # A fixed name, so releases/latest/download/<name> always works.
+          mv ./*.img.xz terramold-raspberry-pi.img.xz
+          sha256sum * > SHA256SUMS-raspberry-pi
+          gh release upload "$TAG" ./* --repo "$GITHUB_REPOSITORY" --clobber

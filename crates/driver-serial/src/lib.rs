@@ -33,7 +33,9 @@ use terramold_model::fdm::{FdmLimits, scan_gcode};
 use terramold_model::permit::StartPermit;
 use terramold_model::{AttemptId, Integration, MachinePhase, digest};
 
-pub use port::{Port, StreamPort, connect, open};
+#[cfg(feature = "system-ports")]
+pub use port::open;
+pub use port::{Port, StreamPort, connect};
 use worker::{Action, Command, Firmware, RunState, Shared, Worker};
 
 /// Marlin commands that change settings or turn safety checks off.

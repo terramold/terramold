@@ -125,6 +125,12 @@ pub fn open_machine(
             };
             Ok((Box::new(HalotDriver::new(link, config)), None))
         }
+        Connection::Adapter { host, port, key } => {
+            let transport = http(&format!("http://{host}:{port}"), Some(key.clone()));
+            let driver = terramold_driver_adapter::AdapterDriver::connect(transport)
+                .map_err(|e| format!("{host}: {e:?}"))?;
+            Ok((Box::new(driver), None))
+        }
         Connection::BambuLan {
             host,
             serial,
@@ -262,7 +268,8 @@ pub fn open_machine(
 /// Whether a machine of `dialect` can be reached with `connection`.
 fn fits(dialect: Dialect, connection: &Connection) -> bool {
     match connection {
-        Connection::Serial { .. } | Connection::Tcp { .. } => {
+        // The adapter board runs the serial driver for the machine on its port.
+        Connection::Serial { .. } | Connection::Tcp { .. } | Connection::Adapter { .. } => {
             matches!(dialect, Dialect::Grbl | Dialect::Marlin)
         }
         Connection::Sdcp { .. } => dialect == Dialect::Sdcp,
