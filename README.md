@@ -127,12 +127,19 @@ The AI client acts as an automated principal with the `observer` and
 ## Install
 
 People download the app from [terramold.com/download](https://terramold.com/download):
-a disk image for macOS, an installer for Windows and an archive for Linux.
-None of them needs a terminal on macOS or Windows; see
+a disk image for macOS, an installer for Windows and a `.deb` package for
+Linux. Each installs the Terramold app: a window where a person sees and
+runs their machines, batches and tasks, a menu bar or tray icon, and the
+agent, which the app keeps running. None of them needs a terminal; see
 [`packaging/`](packaging/README.md) for how they are built and published.
+A computer without a screen, such as a Raspberry Pi, takes the agent alone
+from the Linux archive.
 
 ## Development
 
+On Linux, the app needs the GTK, WebKitGTK, AppIndicator and xdo
+development libraries (Debian and Ubuntu: `libgtk-3-dev
+libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev`).
 Install Rust 1.88 or later, then run:
 
 ```sh
