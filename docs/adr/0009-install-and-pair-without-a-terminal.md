@@ -48,8 +48,8 @@ typed on a website, and a service that starts with the computer.
 - The reference implementation gains a long-running service, a tray app and
   installers for three systems, which need code signing for macOS and
   Windows.
-- Plenigon ID, which issues Terramold sign-in, must offer the device
-  authorization endpoint, or terramold.com must offer it on its behalf.
+- The Terramold account service must offer the device authorization
+  endpoint, or terramold.com must offer it on its behalf.
 - The command line stays, for developers and for servers, under "other ways
   to install".
 - The screens that link a Site (terramold.com/ligar and the app's pairing
