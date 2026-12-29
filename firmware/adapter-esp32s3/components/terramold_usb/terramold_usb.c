@@ -77,7 +77,7 @@ int tm_usb_open(uint32_t baud_rate, uint32_t timeout_ms) {
     // Most hobby controller boards carry one of these chips.
     if (ch34x_vcp_open(CH340_PID, 0, &config, &dev) != ESP_OK &&
         cp210x_vcp_open(CP210X_PID, 0, &config, &dev) != ESP_OK &&
-        ftdi_vcp_open(FTDI_FT232_PID, 0, &config, &dev) != ESP_OK &&
+        ftdi_vcp_open(FT232_PID, 0, &config, &dev) != ESP_OK &&
         cdc_acm_host_open(CDC_HOST_ANY_VID, CDC_HOST_ANY_PID, 0, &config, &dev) != ESP_OK) {
         return -1;
     }
