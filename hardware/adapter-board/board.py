@@ -11,6 +11,7 @@ two status LEDs, a setup button and a microSD slot for larger inputs.
 """
 
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -230,7 +231,12 @@ c8[2] += gnd
 
 if __name__ == "__main__":
     ERC()
-    generate_netlist(file_=str(HERE / "adapter-board.net"))
+    netlist = HERE / "adapter-board.net"
+    generate_netlist(file_=str(netlist))
+    # SKiDL stamps the time it ran; drop it so the checked-in netlist only
+    # changes when the circuit does.
+    text = re.sub(r'\(date "[^"]*"\)', '(date "")', netlist.read_text())
+    netlist.write_text(text)
     with open(HERE / "bom.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["Reference", "Value", "Footprint", "LCSC", "Note"])
