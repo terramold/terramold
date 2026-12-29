@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 /// The launch agent's label for the app.
 pub const LABEL: &str = "com.terramold.tray";
 
+/// The argument a start at login passes, so the app stays in the menu bar
+/// instead of opening its window.
+pub const BACKGROUND: &str = "--background";
+
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -25,6 +29,7 @@ pub fn launch_agent(program: &Path) -> String {
   <key>ProgramArguments</key>
   <array>
     <string>{program}</string>
+    <string>{BACKGROUND}</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -67,4 +72,16 @@ pub fn installed(tray: &str) -> Option<String> {
                 &tray[folder.len()..=folder.len()]
             )
         })
+}
+
+/// The agent beside the app when a Linux package put both in a `bin`
+/// folder (`/usr/bin`, `/opt/terramold/bin`, or an AppImage's `usr/bin`);
+/// `None` for a build run by hand.
+pub fn packaged(tray: &str) -> Option<String> {
+    let folder = tray.strip_suffix("/terramold-tray")?;
+    let packaged = folder == "/usr/bin"
+        || folder == "/usr/local/bin"
+        || folder.ends_with("/usr/bin")
+        || (folder.starts_with("/opt/") && folder.ends_with("/bin"));
+    packaged.then(|| format!("{folder}/terramold"))
 }
