@@ -106,6 +106,13 @@ The AI client acts as an automated principal with the `observer` and
 3. Testing every driver on real machines.
 4. Machines with closed interfaces, at the `observed` or `manual` level.
 
+## Install
+
+People download the app from [terramold.com/download](https://terramold.com/download):
+a disk image for macOS, an installer for Windows and an archive for Linux.
+None of them needs a terminal on macOS or Windows; see
+[`packaging/`](packaging/README.md) for how they are built and published.
+
 ## Development
 
 Install Rust 1.88 or later, then run:
