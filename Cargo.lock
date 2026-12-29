@@ -2299,6 +2299,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "terramold-driver-chitu"
+version = "0.1.0"
+dependencies = [
+ "terramold-driver",
+ "terramold-driver-http",
+ "terramold-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "terramold-driver-duet"
 version = "0.1.0"
 dependencies = [
