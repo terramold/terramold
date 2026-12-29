@@ -12,6 +12,7 @@ use terramold_batch::documents::{batch_from_document, part_from_document};
 use terramold_batch::{Batch, Part};
 
 use crate::pair::{self, Credential, Form};
+use crate::remote::{Outcome, Poll, RemoteCommand};
 
 /// Sends JSON requests with a bearer token.
 pub trait Http {
@@ -141,6 +142,9 @@ pub struct Material {
 /// The Job a machine runs.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JobReport {
+    /// The Job's name, so a command can name the job a person saw.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// What people call it.
     pub title: String,
     /// From 0 to 100.
@@ -149,6 +153,10 @@ pub struct JobReport {
     /// When it should end, RFC 3339.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ends_at: Option<String>,
+    /// Who paused it, while it is paused: `requester`, `operator`, `agent`
+    /// or `machine`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pause: Option<String>,
 }
 
 /// Something a person must do at a machine.
@@ -198,8 +206,21 @@ struct WorkDoc {
     done_tasks: Vec<String>,
 }
 
+#[derive(Deserialize)]
+struct PollDoc {
+    #[serde(default)]
+    commands: Vec<Value>,
+    #[serde(default)]
+    work: bool,
+    #[serde(default)]
+    watched: bool,
+}
+
 /// The start of the error for a Batch that already ended on the site.
 const ENDED: &str = "Terramold answered 409";
+
+/// The start of the error for an endpoint terramold.com does not serve.
+const NOT_SERVED: &str = "Terramold answered 404";
 
 /// A paired site's connection to terramold.com.
 pub struct Cloud<'a> {
@@ -255,6 +276,47 @@ impl<'a> Cloud<'a> {
             Ok(text)
         } else {
             Err(format!("Terramold answered {status}: {text}"))
+        }
+    }
+
+    /// Waits up to `wait` seconds for commands people sent (communities
+    /// ADR 032). Answers `None` when terramold.com does not serve them yet,
+    /// so the agent keeps its usual pace.
+    pub fn commands(&mut self, wait: u64) -> Result<Option<Poll>, String> {
+        let path = format!("/v1/terramold/site/commands?wait={}", wait.min(25));
+        let text = match self.call("GET", &path, None) {
+            Ok(text) => text,
+            Err(e) if e.starts_with(NOT_SERVED) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let doc: PollDoc =
+            serde_json::from_str(&text).map_err(|e| format!("unexpected answer: {e}"))?;
+        let mut poll = Poll {
+            work: doc.work,
+            watched: doc.watched,
+            ..Poll::default()
+        };
+        for c in doc.commands {
+            match serde_json::from_value::<RemoteCommand>(c.clone()) {
+                Ok(command) => poll.commands.push(command),
+                Err(_) => {
+                    if let Some(id) = c.get("id").and_then(Value::as_str) {
+                        poll.unknown.push(id.to_owned());
+                    }
+                }
+            }
+        }
+        Ok(Some(poll))
+    }
+
+    /// Says what the agent did with a command. A command that already has
+    /// an answer keeps it, so its `409` counts as taken.
+    pub fn answer(&mut self, id: &str, outcome: &Outcome) -> Result<(), String> {
+        let path = format!("/v1/terramold/site/commands/{id}");
+        let body = serde_json::json!({ "state": outcome.state(), "message": outcome.message() });
+        match self.call("POST", &path, Some(&body)) {
+            Err(e) if e.starts_with(ENDED) => Ok(()),
+            other => other.map(drop),
         }
     }
 

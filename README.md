@@ -113,6 +113,16 @@ a disk image for macOS, an installer for Windows and an archive for Linux.
 None of them needs a terminal on macOS or Windows; see
 [`packaging/`](packaging/README.md) for how they are built and published.
 
+### Control from far away
+
+Once a computer is paired, its owner can pause, resume or cancel the job a
+machine runs from terramold.com or the phone app, from anywhere. The agent
+keeps dialing out and holds a long poll open, so no port is opened at
+home. It still decides: a pause the machine or the agent made needs someone
+at the machine, and nothing sent from far away starts motion other than
+resuming a pause someone asked for. To turn remote control off on one
+computer, set `"remoteControl": false` in its `site.json`.
+
 ## Development
 
 Install Rust 1.88 or later, then run:

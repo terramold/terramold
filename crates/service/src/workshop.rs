@@ -15,7 +15,7 @@ use terramold_agent::Site;
 use terramold_batch::documents::status_document;
 use terramold_batch::{Batch, BatchPhase, Candidate, JobState, Part, PlannedJob, plan};
 use terramold_driver::Driver;
-use terramold_model::{Control, JobPhase, MachinePhase, TaskKind};
+use terramold_model::{Control, JobPhase, MachinePhase, PauseSource, TaskKind};
 use terramold_prepare::Registry;
 use terramold_prepare::limits::MachineProfile;
 
@@ -190,6 +190,16 @@ fn task_text(kind: TaskKind) -> &'static str {
         TaskKind::PostProcess => "Finish the part by hand.",
         TaskKind::Custom => "Do what the machine asks for.",
     }
+}
+
+fn pause_name(source: PauseSource) -> String {
+    match source {
+        PauseSource::Requester => "requester",
+        PauseSource::Operator => "operator",
+        PauseSource::Agent => "agent",
+        PauseSource::Machine => "machine",
+    }
+    .to_owned()
 }
 
 fn phase_name(phase: MachinePhase) -> String {
@@ -472,9 +482,11 @@ impl<D: Driver> Workshop<D> {
                 state: phase_name(s.site.machine().status.phase),
                 materials: Vec::new(),
                 job: s.active_job().map(|job| JobReport {
+                    name: Some(job.name.clone()),
                     title: self.part_of(&job.name).unwrap_or(&job.name).to_owned(),
                     progress: (job.status.progress.unwrap_or(0.0) * 100.0).clamp(0.0, 100.0),
                     ends_at: None,
+                    pause: job.status.pause.as_ref().map(|p| pause_name(p.source)),
                 }),
             })
             .collect();

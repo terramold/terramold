@@ -21,6 +21,17 @@ pub struct SiteConfig {
     /// What each machine is, by machine name, for planning work on it.
     #[serde(default)]
     pub setup: BTreeMap<String, MachineSetup>,
+    /// Whether people may pause, resume or cancel jobs from terramold.com
+    /// while away (communities ADR 032). On unless set to `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_control: Option<bool>,
+}
+
+impl SiteConfig {
+    /// Whether remote control is on.
+    pub fn remote_control_allowed(&self) -> bool {
+        self.remote_control.unwrap_or(true)
+    }
 }
 
 /// What a machine is and what it may do, beyond how to reach it.
